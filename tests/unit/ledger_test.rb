@@ -31,10 +31,11 @@ MiniHarness.test "T-L-02 verified revision and HEAD rule are explicit" do
 end
 
 MiniHarness.test "T-L-03 codec read column is corrected and boot comparison is flagged" do
-  assert_includes PROGRESS, "cold 150-file sample"
-  assert_includes PROGRESS, "drop_caches"
-  assert_includes PROGRESS, "not an image-wide"
-  assert_includes PROGRESS, "T-P1-10"
+  flat = PROGRESS.gsub(/\s+/, " ")
+  assert_includes flat, "cold 150-file sample"
+  assert_includes flat, "drop_caches"
+  assert_includes flat, "not an image-wide cold-read throughput"
+  assert_includes flat, "T-P1-10"
   assert_includes DEC, "D-010"
   assert_includes DEC, "PROVISIONAL"
 end
