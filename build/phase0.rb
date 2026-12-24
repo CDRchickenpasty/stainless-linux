@@ -172,6 +172,11 @@ def build_image
   %w[proc sys dev dev/pts run tmp].each { |d| FileUtils.mkdir_p(File.join(INITRAMFS, d)) }
   File.chmod(0o1777, File.join(INITRAMFS, "tmp"))
 
+  # Debian's runit package ships /etc/service as a symlink (or directory);
+  # Phase 0 defines its own real service directory in the initramfs.
+  svc_root = File.join(INITRAMFS, "etc", "service")
+  FileUtils.rm_rf(svc_root)
+
   before = Dir.glob(File.join(INITRAMFS, "**", "*"), File::FNM_DOTMATCH).size
 
   install = lambda do |src, dest, mode|
