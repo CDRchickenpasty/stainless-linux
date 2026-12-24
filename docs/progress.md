@@ -1,77 +1,89 @@
 # Stainless Linux · progress
 
-## Status (first work session, in progress)
+## Phase 0 verified — CI run 51534186576
 
-- **Revision:** uncommitted (empty git repository, no commits yet; no remote).
-- **Verified builds:** none yet. Nothing in this session has been executed yet: the FreeMilk
-  device environment has no shell, so execution happens through GitHub Actions once a repository
-  is authorised. Do not read anything below as a passing test.
-- **Last known-good artifact:** none.
-- **Execution limit / blocker:** a GitHub repository does not exist for this project yet. Creating
-  and pushing to GitHub requires owner authorisation; the next step is a private repository
-  `CDRchickenpasty/stainless-linux` with the workflow `.github/workflows/ci.yml`.
+- **Last verified revision:** `cab095f` on `main` (CDRchickenpasty/stainless-linux), 2026-12-24.
+- **Result:** PASS. CI workflow `ci` run 51534186576: job `unit` PASS (13/13 tests, 13 s);
+  job `phase0-boot` PASS (8 m 18 s) covering doctor → fetch → rootfs → image → smoke-bios →
+  smoke-uefi → negative-test.
+- **Evidence bundle:** GitHub artifact `phase0-evidence-cab095fef05535aea93f2768963b2e8ec61ba87f-1`
+  (artifact ID 17747042129, 171,785,807 bytes, zip sha256
+  `7a55fd2905468fc61c2447db599f51f816589039378508975a82ecadacf5a110`); it holds `out/reports/*.json`,
+  `out/logs/*` and `out/images/stainless-phase0.iso`.
+- **Environment:** GitHub-hosted `ubuntu-24.04` runner (`Linux 7.0.0-1020-azure x86_64`, Ubuntu 24.04.5),
+  Ruby 3.2.3, QEMU emulator 8.2.2, TCG (`-accel tcg -cpu max`; runner `/dev/kvm` present but not
+  read/write), OVMF `OVMF_CODE_4M.fd`/`OVMF_VARS_4M.fd`. Physical hardware untested.
 
-## What exists in the working tree (UNTESTED)
+### Verified guest evidence (same on BIOS and UEFI)
 
-Phase 0 boot path (implementation complete, 0 executed runs):
+```
+STAINLESS_INIT_OK phase=early-userspace generation=g0f9c701a8152
+STAINLESS_CMDLINE console=ttyS0,115200 loglevel=7 panic=5 rdinit=/init stainless.generation=g0f9c701a8152
+STAINLESS_READY schema=1 generation=g0f9c701a8152 arch=x86_64 kernel=6.12.117+deb13-amd64 pid=186
+STAINLESS_SV run: /etc/service/readiness: (pid 186) 0s
+```
 
-- `build/lock.yml` — pinned Debian snapshot `20261214T204653Z` (trixie, amd64) and Limine
-  v12.12.0 source tarball (`sha256 5c33bcdc…`, release signing key recorded).
-- `build/doctor.rb` — records host/toolchain/QEMU/OVMF/KVM/disk/privileges to
-  `out/reports/doctor.json`.
-- `build/fetch_limine.rb` — downloads the pinned Limine source, checks sha256, optionally verifies
-  the GPG signature, builds with `--enable-all` and installs to `out/stage/limine`.
-- `build/phase0.rb rootfs|image` — debootstrap from the snapshot with Release.gpg verified against
-  the snapshot's `debian-archive-keyring`; installs `busybox-static`, `runit`,
-  `linux-image-amd64` in a chroot with /proc,/sys,/dev bind-mounted; packs an initramfs with
-  `boot/init` and `boot/service/readiness/run`; builds a hybrid Limine ISO (BIOS + UEFI).
-- `boot/limine.conf`, `boot/init`, `boot/service/readiness/run` — guest-side serial markers:
-  `STAINLESS_INIT_OK`, `STAINLESS_READY` (includes guest `uname -r`, `uname -m`),
-  `STAINLESS_SV` (`sv status` output from runit).
-- `tests/images/qemu_smoke.rb` — QEMU smoke harness (SeaBIOS `-machine pc`; OVMF pflash
-  `-machine q35` with a fresh VARS copy per run), marker/timeout logic, JSON report.
-- `tests/images/negative_test.rb` — proves the harness fails on a missing required marker and on
-  a truncated ISO.
-- `core/config/stainless_recipe.rb` + `tests/unit/recipe_test.rb` — strict declarative recipe
-  parser (no eval, line-specific errors, deterministic export) and 11 unit tests.
-- `Makefile` — `help, doctor, fetch, rootfs, image, iso, test, smoke-bios, smoke-uefi,
-  negative-test, verify`; `kernel, usb, recovery-test, bench, release` fail explicitly as not
-  implemented.
-- `.github/workflows/ci.yml` — `unit` job (`make test`) then `phase0-boot` job running doctor →
-  fetch → rootfs → image → smoke-bios → smoke-uefi → negative-test, uploading `out/reports`,
-  `out/logs` and the ISO as artifacts.
+- BIOS smoke (`-machine pc`, SeaBIOS, `-cdrom`): **PASS**, all 3 markers in **20.543 s** (TCG),
+  report `out/reports/tests/smoke-bios.json`.
+- UEFI smoke (`-machine q35`, OVMF pflash, fresh `VARS` copy, `-cdrom`): **PASS**, all 3 markers
+  in **33.892 s** (TCG), report `out/reports/tests/smoke-uefi.json`.
+- Negative tests: **PASS** — harness returned FAIL for a booted guest missing one required marker
+  (core markers matched) and for a 64 KiB truncated ISO; report `out/reports/tests/negative-test.json`.
+- Serial log of the UEFI run: 33,499 bytes, sha256 `ced5e324fab8af36dc4d690f8a2edf524c62a142216c96e2a2157c6aa74025af`;
+  kernel reaches `/init` at ~9.9 s guest time under TCG. These are emulator numbers, not SSD/USB.
 
-## Reproduction commands (once a runner with the host tools is available)
+### Verified inputs and artifacts
+
+| Item | Value |
+|---|---|
+| Debian snapshot | `https://snapshot.debian.org/archive/debian/20261214T204653Z` (trixie, amd64) |
+| debootstrap authentication | Release.gpg verified with `debian-archive-keyring_2025.1_all.deb`, sha256 `9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac` (pinned in `build/lock.yml`) |
+| Packages | busybox-static `1:1.37.0-6+b9`, runit `2.2.0-3`, linux-image-amd64 `6.12.117-1` (glibc `2.41-12+deb13u5`) |
+| Kernel | `6.12.117+deb13-amd64` (Debian LTS package) |
+| Limine | v12.12.0, `limine-12.12.0.tar.xz` sha256 `5c33bcdccdf7bba02cd0be2d9621bb7db09187a0d9ed988d3babed6715ccb49d`, GPG verified (key `05D29860D0A0668AAEFB9D691F3C021BECA23821`); artifacts sha256 prefixes: limine-bios.sys `34447a86519a2bc1`, limine-bios-cd.bin `388fa6cf6ce96ee7`, limine-uefi-cd.bin `6c0d253509210c9f`, BOOTX64.EFI `2352629fda3e7286`, host tool `44849f62d7380365` |
+| Generation | `g0f9c701a8152` (content-derived from snapshot + kernel release + package versions) |
+| Phase 0 ISO | `out/images/stainless-phase0.iso`, **175,538,176 bytes**, sha256 `f5b137e3b6e374dddbe46a1e7ded2219aee11f459fcd25d3d942072874e34de3` |
+| Initramfs / kernel sizes | recorded in `out/reports/artifacts-phase0.json` inside the artifact bundle |
+
+### Performance versus baseline
+
+No prior baseline exists. First recorded measurements (Phase 0, TCG emulator, from QEMU spawn to
+all guest markers): BIOS **20.543 s**, UEFI **33.892 s**. Phase 0 is a boot-path increment
+(initramfs root with Debian minbase; kernel modules excluded from the initramfs because
+`CONFIG_SERIAL_8250=y` is built in) — the 150 MB idle, <1 GB full OS, 512 MB and <5 s targets
+remain unmeasured.
+
+## Known failures / gaps
+
+- `phase0-boot` needed several CI attempts before passing; each failure was a scaffold bug
+  (parser indentation rule, root-owned keyring copy, sudo tar copy, runit `/etc/service` entry)
+  fixed in commits 392de11…cab095f. No open failure.
+- Phase 1 not started: initramfs-only root (no SquashFS/EROFS disk root, no Btrfs data, no X11,
+  dwm, Fish, PipeWire, Firefox ESR, Narwhal, Pelican).
+- `make kernel|usb|recovery-test|bench|release` fail explicitly (not implemented).
+- No C++ component, no installer, no transactions/Boxes, no physical hardware evidence.
+
+## Reproduction commands
+
+CI: push to `main` (or run the `ci` workflow); evidence lands in the workflow artifact.
+Local (host with the CI tool packages listed in `.github/workflows/ci.yml`):
 
 ```sh
-make doctor          # records capabilities -> out/reports/doctor.json
-make test            # recipe parser unit tests (no network)
-make fetch           # pinned Limine v12.12.0 (sha256 verified) -> out/stage/limine
-make rootfs          # debootstrap trixie from pinned snapshot (needs root/sudo)
+make doctor          # out/reports/doctor.json
+make test            # 13 recipe-parser unit tests
+make fetch           # pinned Limine v12.12.0 -> out/stage/limine
+make rootfs          # debootstrap trixie from pinned snapshot (sudo)
 make image           # initramfs + hybrid ISO -> out/images/stainless-phase0.iso
-make smoke-bios      # QEMU SeaBIOS boot, requires guest markers, JSON report
-make smoke-uefi      # QEMU OVMF boot (fresh NVRAM), requires guest markers
-make negative-test   # harness must reject missing marker + corrupt ISO
+make smoke-bios      # QEMU SeaBIOS, requires guest markers -> out/reports/tests/smoke-bios.json
+make smoke-uefi      # QEMU OVMF, fresh VARS -> out/reports/tests/smoke-uefi.json
+make negative-test   # harness must reject missing marker + truncated ISO
 make verify          # test + image + both smokes + negative-test
 ```
 
-Host tool packages used by CI (ubuntu-24.04): `ruby-full debootstrap gpg dpkg-dev ca-certificates
-curl qemu-system-x86 ovmf xorriso squashfs-tools cpio gzip tar build-essential clang lld nasm mtools`.
+## Next executable step (Phase 1)
 
-## Known gaps / failures
-
-- No CI run yet; all statuses are UNTESTED.
-- `debian-archive-keyring` sha256 is unpinned on first fetch (`null` in `build/lock.yml`); the first
-  CI run logs the fetched digest, which must then be pinned in a follow-up commit.
-- GPG verification of the Limine tarball depends on keyserver reachability from the runner; if the
-  key cannot be fetched the build records that and relies on the pinned sha256 only.
-- Phase 0 boots from initramfs (no squashfs/EROFS root, no Btrfs data, no X11, no Boxes).
-
-## Next executable step
-
-1. Owner authorises creating a private GitHub repository and pushing this tree.
-2. Watch the `ci` workflow with `github_checks`; fix failures from run logs until
-   `smoke-bios`, `smoke-uefi` and `negative-test` PASS.
-3. Pin the fetched keyring sha256 in `build/lock.yml`; record decisions and artifact digests in
-   `docs/decisions.md` and this file.
-4. Then Phase 1: SquashFS/EROFS read-only root on a QEMU disk with Btrfs data subvolumes.
+Start with the disk-root layout: build a read-only SquashFS root and compare against EROFS on
+identical content (compressed size, boot time), place it on a sparse QEMU test disk with Btrfs
+data subvolumes enumerated in a generation manifest, and boot it with Limine via a virtio disk.
+Then bring up X11, the dwm fork, Fish, seat/D-Bus, network, PipeWire and Firefox ESR, and record
+the first size / idle-memory / boot-time baseline.

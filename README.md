@@ -6,5 +6,8 @@ restore) as its signature feature. Binding product decisions are tracked in
 [docs/requirements.md](docs/requirements.md); execution state is in
 [docs/progress.md](docs/progress.md).
 
-Current session: Phase 0 (prove the boot path) is implemented but **not yet executed**.
-Start with `make help`; every unimplemented target fails explicitly.
+Current status: Phase 0 (boot path) verified in CI run 51534186576 — Limine v12.12.0 hybrid ISO
+boots Debian LTS 6.12.117 under QEMU SeaBIOS and OVMF to a runit-supervised guest readiness
+marker; 13 recipe-parser unit tests pass. Details and evidence digests are in
+[docs/progress.md](docs/progress.md). Start with `make help`; every unimplemented target fails
+explicitly.

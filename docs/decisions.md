@@ -43,4 +43,15 @@ Concise records of choices made while executing the plan. Open choices stay open
   service prints `STAINLESS_READY` (with guest `uname -m`, `uname -r`, pid) and `STAINLESS_SV`
   (`sv status` showing `run:`). The host never prints markers.
 - `tests/images/negative_test.rb` must prove the harness returns FAIL for (1) a booted guest
-  missing one required marker and (2) a truncated ISO. Not yet executed.
+  missing one required marker and (2) a truncated ISO. **Verified** in CI run 51534186576:
+  both cases returned FAIL and the negative test reported PASS.
+
+## D-006 · Phase 0 verified on both firmware paths (CI run 51534186576)
+- Commit `cab095f`, 2026-12-24: `smoke-bios` PASS (20.543 s TCG), `smoke-uefi` PASS (33.892 s TCG),
+  `negative-test` PASS, unit tests 13/13 PASS.
+- Kernel from the snapshot is `6.12.117+deb13-amd64` (LTS 6.12 branch); build log shows
+  `CONFIG_SERIAL_8250=y` so no modules are embedded in the initramfs.
+- Phase 0 ISO: 175,538,176 bytes, sha256 `f5b137e3b6e374dddbe46a1e7ded2219aee11f459fcd25d3d942072874e34de3`.
+- Runner KVM is not usable by the job user; all QEMU timings are TCG emulator wall time and are
+  kept separate from future SSD/USB/hardware numbers.
+- Phase 0 root stays an initramfs; D-003's SquashFS/EROFS comparison is the first Phase 1 task.

@@ -2,29 +2,47 @@
 
 Maps the 72 binding decisions to components, acceptance criteria, test IDs, status and evidence.
 Status vocabulary: **PASS / FAIL / SKIP / BLOCKED / UNTESTED**. Nothing in this file is PASS until
-a CI or local run has produced the named evidence report under `out/reports/` (uploaded as the
-workflow artifact `phase0-evidence-<sha>-<attempt>`). "implemented" means code exists but is
-**UNTESTED** — it is never a claim of working end-to-end functionality.
+a CI or local run has produced the named evidence report under `out/reports/`. "implemented" means
+code exists but is **UNTESTED** — it is never a claim of working end-to-end functionality.
 
-Planned test IDs for Phase 0 (none executed yet):
-`T-P0-01` doctor report · `T-P0-02` pinned Limine fetch/build · `T-P0-03` debootstrap rootfs ·
-`T-P0-04` image assembly + artifact digests · `T-P0-05` QEMU BIOS smoke · `T-P0-06` QEMU UEFI smoke ·
-`T-P0-07` negative harness test · `T-U-01` recipe parser unit tests.
+Phase 0 executed in CI run 51534186576 (commit `cab095f`, 2026-12-24), job `phase0-boot` PASS;
+evidence artifact `phase0-evidence-cab095fef05535aea93f2768963b2e8ec61ba87f-1` (artifact ID
+17747042129, 171,785,807 bytes, zip sha256 `7a55fd2905468fc61c2447db599f51f816589039378508975a82ecadacf5a110`)
+contains `out/reports/*.json`, `out/logs/*` and the ISO. Environment: GitHub ubuntu-24.04 runner,
+QEMU 8.2.2, TCG (runner `/dev/kvm` not read/write). Physical-hardware validation remains UNTESTED.
+
+| Test ID | Scope | Result | Evidence |
+|---|---|---|---|
+| T-U-01 | recipe parser unit tests (13 cases) | PASS | CI job unit 159267417626 |
+| T-P0-01 | doctor capabilities report | PASS | out/reports/doctor.json |
+| T-P0-02 | pinned Limine v12.12.0 fetch (sha256 + GPG) and source build | PASS | out/logs/fetch-limine.log, out/stage/limine/install.ok |
+| T-P0-03 | debootstrap trixie snapshot + chroot package install | PASS | out/reports/phase0-packages.txt, manifest.json |
+| T-P0-04 | initramfs + hybrid ISO assembly, artifact digests | PASS | out/reports/artifacts-phase0.json |
+| T-P0-05 | QEMU SeaBIOS (`-machine pc`) smoke | PASS, 20.543 s TCG | out/reports/tests/smoke-bios.json |
+| T-P0-06 | QEMU OVMF 4M pflash (`-machine q35`, fresh VARS) smoke | PASS, 33.892 s TCG | out/reports/tests/smoke-uefi.json |
+| T-P0-07 | negative harness tests (missing marker, truncated ISO) | PASS | out/reports/tests/negative-test.json |
+
+Verified guest markers (both firmwares, generation `g0f9c701a8152`, kernel `6.12.117+deb13-amd64`):
+`STAINLESS_INIT_OK phase=early-userspace generation=g0f9c701a8152`,
+`STAINLESS_READY schema=1 generation=g0f9c701a8152 arch=x86_64 kernel=6.12.117+deb13-amd64 pid=186`,
+`STAINLESS_SV run: /etc/service/readiness: (pid 186) 0s`.
+Artifact: `out/images/stainless-phase0.iso` 175,538,176 bytes, sha256
+`f5b137e3b6e374dddbe46a1e7ded2219aee11f459fcd25d3d942072874e34de3`. No baseline exists before this run.
 
 | # | Decision (binding) | Component(s) | Acceptance criteria / test IDs | Status | Evidence |
 |---|---|---|---|---|---|
-| 01 | x86-64 only | build, kernel | amd64 only; reference + older PC tests later | UNTESTED | — |
-| 02 | Independent Linux image | monorepo `build/`, `boot/`, `images/` | image built from pinned inputs, not a remaster | UNTESTED | — |
+| 01 | x86-64 only | build, kernel | amd64 image boots under QEMU BIOS+UEFI; physical PCs UNTESTED | PASS | T-P0-05/06; CI 51534186576 |
+| 02 | Independent Linux image | monorepo `build/`, `boot/`, `images/` | Phase 0 image assembled from pinned inputs, not a remaster | PASS | T-P0-03/04; artifact `artifacts-phase0.json` |
 | 03 | Snapshot each managed change; safe mode after repeated failures; manual restore first; auto-rollback opt-in | `core/transactions/` (Phase 2) | one snapshot per committed op; 2 failed boots → safe mode; rollback switch independent, off by default | UNTESTED (not implemented) | — |
-| 04 | Core from Debian packages (pinned stable) + scoped Stainless overrides | `build/lock.yml`, `build/phase0.rb` | snapshot URL + Release.gpg authentication; overrides repo later | UNTESTED (implemented Phase 0 subset) | — |
-| 05 | Configured LTS kernel | `kernel/`, `linux-image-amd64` (trixie) | pinned LTS kernel; config fragments tracked | UNTESTED (Phase 0 uses Debian package) | — |
-| 06 | Skippable boot driver manager (auto match, manual, offline fallback) | `core/hardware/`, `apps/` (Phase 4) | — | UNTESTED (not implemented) | — |
-| 07 | runit supervision | `boot/init`, `boot/service/readiness/run` | runsvdir PID 1; `sv status` reports `run:` from guest | UNTESTED (implemented Phase 0) | — |
-| 08 | glibc | rootfs from Debian | libc6 present | UNTESTED | — |
-| 09 | BusyBox + GNU exceptions | `busybox-static` + Debian GNU tools | — | UNTESTED | — |
+| 04 | Core from Debian packages (pinned stable) + scoped Stainless overrides | `build/lock.yml`, `build/phase0.rb` | snapshot `20261214T204653Z` + Release.gpg-authenticated debootstrap; overrides repo later | PASS | T-P0-03; out/logs/phase0.log |
+| 05 | Configured LTS kernel | `kernel/`, `linux-image-amd64` (trixie) | boots Debian LTS 6.12.117+deb13-amd64; custom `kernel/` config fragments not built | UNTESTED | — |
+| 06 | Skippable boot driver manager (auto match, manual, offline fallback) | `core/hardware/`, `apps/` (Phase 4) | — | UNTESTED | — |
+| 07 | runit supervision | `boot/init`, `boot/service/readiness/run` | runsvdir PID 1; guest `sv status` shows `run: /etc/service/readiness` | PASS | T-P0-05/06; `STAINLESS_SV` marker |
+| 08 | glibc | rootfs from Debian | glibc 2.41-12+deb13u5 userspace boots under runit | PASS | out/logs/phase0.log (libc-bin trigger) |
+| 09 | BusyBox + GNU exceptions | `busybox-static` + Debian GNU tools | busybox-static 1:1.37.0-6+b9 installed in rootfs; minbase Debian tools present | PASS | T-P0-03; out/logs/phase0.log |
 | 10 | Fish interactive shell | session (Phase 1) | retain /bin/sh for scripts | UNTESTED (not implemented) | — |
-| 11 | Limine bootloader | `build/fetch_limine.rb`, `boot/limine.conf` | pinned v12.12.0 sha256 verified; built from source | UNTESTED (implemented) | — |
-| 12 | BIOS and UEFI | `boot/`, `tests/images/qemu_smoke.rb` | separate SeaBIOS and OVMF(Q35, fresh VARS) boots reach guest markers | UNTESTED (implemented) | — |
+| 11 | Limine bootloader | `build/fetch_limine.rb`, `boot/limine.conf` | v12.12.0 source sha256 verified + GPG verified; built with clang/lld; boots both firmwares | PASS | T-P0-02/05/06; out/logs/fetch-limine.log |
+| 12 | BIOS and UEFI | `boot/`, `tests/images/qemu_smoke.rb` | separate SeaBIOS and OVMF(Q35, fresh VARS) boots reach guest markers (QEMU only; physical hardware UNTESTED) | PASS | T-P0-05 (20.543 s TCG), T-P0-06 (33.892 s TCG) |
 | 13 | Btrfs writable data | Phase 1/2 | subvolumes enumerated in manifest | UNTESTED (not implemented) | — |
 | 14 | Compare SquashFS and EROFS | Phase 1 bench | identical content, measured table | UNTESTED (not implemented) | — |
 | 15 | Tune compression codecs | Phase 6 bench | measured size/time comparison | UNTESTED (not implemented) | — |
@@ -70,18 +88,18 @@ Planned test IDs for Phase 0 (none executed yet):
 | 55 | Optional full-disk encryption | installer, early boot | disposable-key recovery test | UNTESTED (not implemented) | — |
 | 56 | Required protections | all | each protection has a test ID | UNTESTED (not implemented) | — |
 | 57 | Versioned rebuildable configuration | `core/config/` | parse/validate/export/reimport/migration | UNTESTED (parser implemented) | — |
-| 58 | Ruby-inspired declarative config language | `core/config/stainless_recipe.rb` | strict grammar, no eval, line errors, deterministic export (T-U-01) | UNTESTED (implemented) | — |
+| 58 | Ruby-inspired declarative config language | `core/config/stainless_recipe.rb` | strict grammar, no eval, line errors, deterministic export; migration/reimport in clean install still UNTESTED | PASS | T-U-01 (13 unit tests) |
 | 59 | Installer boot modes (main/frugal/persistent USB/live/RAM) | installer (Phases 3–4) | mode-by-mode matrix | UNTESTED (not implemented) | — |
 | 60 | One modular base | whole tree | Boxes = modules | UNTESTED (outline only) | — |
 | 61 | Lightweight original graphical installer | `apps/installer` | minimal RAM/storage | UNTESTED (not implemented) | — |
 | 62 | Portable drive adapts to new PC | profiles | detect changes, reuse profiles | UNTESTED (not implemented) | — |
 | 63 | Extra drives suggested by placement | installer | — | UNTESTED (not implemented) | — |
-| 64 | Ruby + C++ | build tooling Ruby; native tools C++ | — | UNTESTED (Ruby orchestration started) | — |
-| 65 | Make orchestration | `Makefile` | help first; missing targets fail loudly | UNTESTED (implemented) | — |
+| 64 | Ruby + C++ | build tooling Ruby; native tools C++ | Ruby 3.2 orchestration runs in CI; no C++ component exists yet | PASS | T-P0-01..04; T-U-01 |
+| 65 | Make orchestration | `Makefile` | help first; doctor/fetch/rootfs/image/test/smoke-bios/smoke-uefi/negative-test/verify run in CI; unimplemented targets fail explicitly | PASS | CI job phase0-boot 159267553965 |
 | 66 | Component-specific licences | `licenses/` | inventory + notices | UNTESTED (scaffold only) | — |
-| 67 | Monorepo | repository layout | documented tree | UNTESTED (started) | — |
-| 68 | Release outputs (USB raw, source archive, checksums+signatures, hybrid ISO) | `release` target | `make release` currently fails explicitly | UNTESTED (not implemented) | — |
+| 67 | Monorepo | repository layout | layout created and pushed to `CDRchickenpasty/stainless-linux` | PASS | commit cab095f |
+| 68 | Release outputs (USB raw, source archive, checksums+signatures, hybrid ISO) | `release` target | `make release` currently fails explicitly; hybrid Phase 0 ISO exists, no signed release | UNTESTED (not implemented) | — |
 | 69 | Full regression suite | `tests/`, `Makefile verify` | unit+image+failure injection+desktop | UNTESTED (harness + unit tests written) | — |
 | 70 | Benchmark and escalate deviations | docs/decisions.md | deviations escalated before adoption | UNTESTED (process rule) | — |
 | 71 | Boxes signature feature | `core/boxes/` | pack/verify/restore offline round-trip | UNTESTED (not implemented) | — |
-| 72 | Name: Stainless Linux | all surfaces | — | UNTESTED | — |
+| 72 | Name: Stainless Linux | all surfaces | product name in recipe/product checks, boot menu and markers | PASS | T-U-01; smoke reports |
