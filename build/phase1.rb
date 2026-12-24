@@ -1,0 +1,310 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Phase 1 · storage foundation.
+#
+#   rootfs : debootstrap Debian trixie (pinned snapshot) and install the
+#            Phase 1 desktop package set into out/build/phase1/root.
+#   bench  : compare SquashFS and EROFS codecs/levels/block sizes on the same
+#            payload (rootfs minus /boot, apt caches, docs, logs). Measures
+#            compressed bytes, build time and cold-cache sample read time.
+#
+# Outputs: out/build/phase1/*, out/reports/phase1-compression.json, out/logs/phase1.log
+
+require "digest"
+require "fileutils"
+require "json"
+require "shellwords"
+require_relative "lib/stainless"
+
+include Stainless
+NAME = "phase1"
+BASE = File.join(OUT, "build", "phase1")
+ROOTFS = File.join(BASE, "root")
+MANIFEST = File.join(BASE, "manifest.json")
+PAYLOAD = File.join(BASE, "payload")
+
+BASE_PACKAGES = %w[busybox-static runit linux-image-amd64].freeze
+DESKTOP_PACKAGES = %w[
+  xserver-xorg-core xserver-xorg-video-dummy x11-utils xdotool
+  libx11-6 libxft2 libxinerama1 libxrender1 libfontconfig1 libfreetype6 fonts-dejavu-core
+  fish pipewire wireplumber dbus iproute2 dhcpcd-base firefox-esr btrfs-progs
+].freeze
+PHASE1_PACKAGES = (BASE_PACKAGES + DESKTOP_PACKAGES).freeze
+
+# [id, mksquashfs args]
+SQUASHFS_VARIANTS = [
+  ["squashfs-gzip", %w[-comp gzip]],
+  ["squashfs-gzip-9", %w[-comp gzip -Xcompression-level 9]],
+  ["squashfs-lz4", %w[-comp lz4]],
+  ["squashfs-zstd-1", %w[-comp zstd -Xcompression-level 1]],
+  ["squashfs-zstd-15", %w[-comp zstd -Xcompression-level 15]],
+  ["squashfs-zstd-19-1M", %w[-comp zstd -Xcompression-level 19 -b 1M]],
+  ["squashfs-xz-bcj", %w[-comp xz -Xbcj x86]]
+].freeze
+
+# [id, mkfs.erofs args] — options unsupported by the installed erofs-utils are
+# recorded as status "unsupported" rather than silently dropped.
+EROFS_VARIANTS = [
+  ["erofs-lz4", %w[-zlz4]],
+  ["erofs-lz4hc", %w[-zlz4hc]],
+  ["erofs-zstd", %w[-zzstd]],
+  ["erofs-zstd-15", %w[-zzstd,15]],
+  ["erofs-deflate", %w[-zdeflate]],
+  ["erofs-lzma", %w[-zlzma]]
+].freeze
+
+def fetch_keyring
+  spec = lock.fetch("debian").fetch("keyring")
+  deb = File.join(OUT, "cache", File.basename(spec.fetch("url")))
+  FileUtils.mkdir_p(File.dirname(deb))
+  unless File.file?(deb)
+    tmp = "#{deb}.part"
+    ok = system("curl", "-fsSL", "--retry", "3", "--retry-delay", "2", "-o", tmp, spec.fetch("url"))
+    die "download failed: #{spec.fetch('url')}" unless ok
+    File.rename(tmp, deb)
+  end
+  sum = sha256(deb)
+  if spec["sha256"] && spec["sha256"] != sum
+    die "debian-archive-keyring sha256 mismatch: fetched #{sum}, lock has #{spec['sha256']}"
+  end
+  ext = File.join(OUT, "cache", "keyring-extract")
+  unless File.file?(File.join(ext, "usr", "share", "keyrings", "debian-archive-keyring.gpg"))
+    FileUtils.rm_rf(ext)
+    run!(NAME, ["dpkg-deb", "-x", deb, ext])
+  end
+  gpg = File.join(ext, "usr", "share", "keyrings", "debian-archive-keyring.gpg")
+  die "debian-archive-keyring.gpg missing in #{deb}" unless File.file?(gpg)
+  gpg
+end
+
+def build_rootfs
+  if File.file?(MANIFEST) && !ENV["FORCE"]
+    log(NAME, "rootfs already built (#{MANIFEST}); skipping (FORCE=1 to rebuild)")
+    return
+  end
+  %w[debootstrap curl dpkg-deb chroot].each { |t| die "missing host tool: #{t}" unless which(t) }
+  FileUtils.mkdir_p(BASE)
+  keyring = fetch_keyring
+  FileUtils.rm_rf(ROOTFS)
+  d = lock.fetch("debian")
+  run!(NAME, root_cmd("debootstrap", "--keyring=#{keyring}", "--arch=amd64", "--variant=minbase",
+                      d.fetch("suite"), ROOTFS, d.fetch("snapshot")))
+  trusted_file = File.join(ROOTFS, "etc", "apt", "trusted.gpg.d", "stainless-archive-keyring.gpg")
+  run!(NAME, root_cmd("install", "-D", "-m", "0644", keyring, trusted_file))
+
+  mounts = []
+  begin
+    %w[proc sys dev].each do |m|
+      dir = File.join(ROOTFS, m)
+      FileUtils.mkdir_p(dir)
+      run!(NAME, root_cmd("mount", "--bind", "/#{m}", dir))
+      mounts << dir
+    end
+    script = <<~SH
+      set -eux
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -q
+      apt-get install -y --no-install-recommends #{PHASE1_PACKAGES.join(' ')}
+      groupadd -f audio || true
+      groupadd -f video || true
+      groupadd -f render || true
+      id stainless >/dev/null 2>&1 || useradd -m -u 1000 -s /usr/bin/fish -G audio,video,render stainless
+      apt-get clean
+      rm -rf /var/lib/apt/lists/*
+    SH
+    run!(NAME, root_cmd("chroot", ROOTFS, "/bin/sh", "-c", script), env: { "LC_ALL" => "C" })
+  ensure
+    mounts.reverse_each do |dir|
+      system(*root_cmd("umount", dir), out: File::NULL, err: File::NULL)
+    end
+  end
+
+  kernel = Dir.glob(File.join(ROOTFS, "boot", "vmlinuz-*")).first
+  die "no /boot/vmlinuz-* after installing linux-image-amd64" unless kernel
+  release = File.basename(kernel).sub(/\Avmlinuz-/, "")
+
+  q = "dpkg-query -W -f='${Package} ${Version}\\n' #{PHASE1_PACKAGES.join(' ')}"
+  out, st = capture(*root_cmd("chroot", ROOTFS, "/bin/sh", "-c", q))
+  die "dpkg-query failed: #{out}" unless st.zero?
+  versions = {}
+  out.lines.each do |l|
+    pkg, ver = l.strip.split(" ", 2)
+    versions[pkg] = ver if pkg && ver
+  end
+  missing = PHASE1_PACKAGES - versions.keys
+  die "packages not installed: #{missing.join(', ')}" unless missing.empty?
+
+  list, = capture(*root_cmd("chroot", ROOTFS, "/bin/sh", "-c", "dpkg-query -W -f='${Package} ${Version}\\n'"))
+  FileUtils.mkdir_p(File.join(OUT, "reports"))
+  File.write(File.join(OUT, "reports", "phase1-packages.txt"), list)
+
+  gen_seed = "#{d.fetch('snapshot')}|#{release}|#{versions.sort.map { |k, v| "#{k}=#{v}" }.join(';')}"
+  generation = "g#{Digest::SHA256.hexdigest(gen_seed)[0, 12]}"
+
+  manifest = {
+    "schema" => 1,
+    "generation" => generation,
+    "phase" => 1,
+    "debian_suite" => d.fetch("suite"),
+    "debian_snapshot" => d.fetch("snapshot"),
+    "architecture" => "amd64",
+    "kernel_release" => release,
+    "packages" => versions,
+    "generation_seed" => gen_seed,
+    "built_at_utc" => Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+  }
+  File.write(MANIFEST, JSON.pretty_generate(manifest) + "\n")
+  log(NAME, "phase1 rootfs built: generation=#{generation} kernel=#{release} packages=#{versions.size}")
+end
+
+def prepare_payload
+  FileUtils.rm_rf(PAYLOAD)
+  FileUtils.mkdir_p(PAYLOAD)
+  sudo = Process.uid.zero? ? "" : "sudo "
+  sh!(NAME, <<~SH)
+    #{sudo}tar -C #{ROOTFS.shellescape} \
+      --exclude=./boot --exclude=./var/cache/apt --exclude=./var/lib/apt/lists \
+      --exclude=./var/cache/debconf --exclude=./usr/share/doc --exclude=./usr/share/man \
+      --exclude=./usr/share/info --exclude=./var/log --exclude='./tmp/*' --exclude='./run/*' \
+      --exclude='./proc/*' --exclude='./sys/*' --exclude='./dev/*' \
+      -cf - . | #{sudo}tar -C #{PAYLOAD.shellescape} -xf -
+    #{sudo}chown -R "$(id -u):$(id -g)" #{PAYLOAD.shellescape}
+  SH
+end
+
+def tree_stats(dir)
+  files = 0
+  bytes = 0
+  Dir.glob(File.join(dir, "**", "*"), File::FNM_DOTMATCH).each do |p|
+    next unless File.file?(p) && !File.symlink?(p)
+    files += 1
+    bytes += File.size(p)
+  end
+  { "files" => files, "bytes" => bytes }
+end
+
+def sample_files(mnt, limit = 150)
+  all = Dir.glob(File.join(mnt, "**", "*")).select do |p|
+    File.file?(p) && !File.symlink?(p) && File.size(p).between?(2048, 262_144) && File.readable?(p)
+  end.sort
+  return [] if all.empty?
+  step = [all.size / limit, 1].max
+  all.each_slice(step).map(&:first).first(limit)
+end
+
+def measure_reads(img, id)
+  mnt = File.join(BASE, "mnt-#{id}")
+  FileUtils.mkdir_p(mnt)
+  mounted = system(*root_cmd("mount", "-o", "loop,ro", img, mnt),
+                   out: File::NULL, err: [logfile(NAME), "a"])
+  unless mounted
+    log(NAME, "#{id}: loop mount unavailable, skipping read sample")
+    return { "mounted" => false }
+  end
+  begin
+    system(*root_cmd("sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches"),
+           out: File::NULL, err: File::NULL)
+    files = sample_files(mnt)
+    total_bytes = 0
+    t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    files.each do |f|
+      begin
+        data = File.binread(f)
+        total_bytes += data.bytesize
+      rescue StandardError
+        next
+      end
+    end
+    dt = Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0
+    mbps = dt.positive? ? ((total_bytes / 1_000_000.0) / dt).round(2) : nil
+    { "mounted" => true, "cold_cache_sample_files" => files.size, "bytes_read" => total_bytes,
+      "seconds" => dt.round(3), "mb_per_s" => mbps }
+  ensure
+    system(*root_cmd("umount", mnt), out: File::NULL, err: File::NULL)
+    FileUtils.rmdir(mnt) if File.directory?(mnt) && Dir.empty?(mnt)
+  end
+end
+
+def run_variant(id, tool, args, payload, raw_bytes)
+  img = File.join(BASE, "bench-#{id}.img")
+  FileUtils.rm_f(img)
+  cmd =
+    if tool == "mksquashfs"
+      ["mksquashfs", payload, img, "-noappend", "-no-progress", "-all-root", *args]
+    else
+      ["mkfs.erofs", *args, img, payload]
+    end
+  t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  ok = system(*cmd, out: [logfile(NAME), "a"], err: [:child, :out])
+  dt = Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0
+  rc = $?&.exitstatus
+  entry = { "id" => id, "tool" => tool, "args" => args.join(" "), "command" => cmd.join(" "),
+            "build_seconds" => dt.round(2) }
+  if ok && File.file?(img) && File.size(img).positive?
+    size = File.size(img)
+    entry.merge!(
+      "status" => "ok",
+      "bytes" => size,
+      "ratio_vs_raw" => (size.to_f / raw_bytes).round(4),
+      "sha256" => sha256(img)
+    )
+    entry["read"] = measure_reads(img, id)
+    log(NAME, format("%-20s bytes=%-10d ratio=%.4f build=%6.2fs read=%s", id, size,
+                     entry["ratio_vs_raw"], dt,
+                     entry["read"]["mounted"] ? "#{entry['read']['seconds']}s" : "n/a"))
+  else
+    entry.merge!("status" => "unsupported", "exit_status" => rc)
+    log(NAME, format("%-20s UNSUPPORTED (exit %s)", id, rc.inspect))
+  end
+  FileUtils.rm_f(img)
+  entry
+end
+
+def run_bench
+  die "phase1 rootfs missing; run `make phase1-rootfs`" unless File.file?(MANIFEST)
+  prepare_payload
+  stats = tree_stats(PAYLOAD)
+  raw_bytes = stats.fetch("bytes")
+  log(NAME, "payload: #{stats['files']} files, #{raw_bytes} bytes")
+
+  variants = []
+  SQUASHFS_VARIANTS.each { |id, args| variants << run_variant(id, "mksquashfs", args, PAYLOAD, raw_bytes) }
+  EROFS_VARIANTS.each { |id, args| variants << run_variant(id, "mkfs.erofs", args, PAYLOAD, raw_bytes) }
+
+  mksq_ver = capture("mksquashfs", "-version")[0]&.lines&.first&.strip
+  erofs_ver = capture("mkfs.erofs", "--version")[0]&.lines&.first&.strip
+  report = {
+    "schema" => 1,
+    "timestamp_utc" => Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "environment" => {
+      "host" => (`uname -srm 2>/dev/null`.strip rescue "unknown"),
+      "ruby" => RUBY_VERSION,
+      "mksquashfs" => mksq_ver,
+      "mkfs_erofs" => erofs_ver,
+      "ci_run_id" => ENV["GITHUB_RUN_ID"]
+    },
+    "method" => {
+      "payload" => "phase1 rootfs minus /boot, apt caches, docs, man/info, logs, pseudo-fs contents",
+      "build_seconds" => "wall time of mksquashfs/mkfs.erofs on the payload (host, page cache warm)",
+      "read" => "loop-mount read-only, drop_caches, then sequential read of a deterministic 150-file sample (2 KiB..256 KiB); includes block decompression"
+    },
+    "payload" => stats,
+    "variants" => variants,
+    "selection" => { "rule" => "pending review of this report", "chosen" => nil }
+  }
+  FileUtils.mkdir_p(File.join(OUT, "reports"))
+  path = File.join(OUT, "reports", "phase1-compression.json")
+  File.write(path, JSON.pretty_generate(report) + "\n")
+  ok = variants.select { |v| v["status"] == "ok" }
+  best = ok.min_by { |v| v["bytes"] }
+  log(NAME, "compression report: #{path} (#{ok.size}/#{variants.size} variants built; smallest=#{best && best['id']} #{best && best['bytes']} bytes)")
+end
+
+case ARGV[0]
+when "rootfs" then build_rootfs
+when "bench" then run_bench
+else
+  warn "usage: phase1.rb rootfs|bench"
+  exit 2
+end

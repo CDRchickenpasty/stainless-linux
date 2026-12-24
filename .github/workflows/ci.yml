@@ -22,6 +22,42 @@ jobs:
       - name: Unit tests
         run: make test
 
+  phase1-storage:
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ruby-full debootstrap gpg dpkg-dev ca-certificates curl \
+            squashfs-tools erofs-utils zstd xz-utils btrfs-progs
+      - name: Build Phase 1 rootfs
+        run: make phase1-rootfs
+      - name: Compression benchmark (SquashFS vs EROFS)
+        run: make phase1-bench
+      - name: Show compression report
+        if: always()
+        run: |
+          cat out/reports/phase1-compression.json || true
+          tail -n 40 out/logs/phase1.log || true
+      - name: Upload storage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1-storage-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          path: |
+            out/reports/phase1-compression.json
+            out/reports/phase1-packages.txt
+            out/logs/phase1.log
+      - name: Failure logs
+        if: failure()
+        run: |
+          for f in out/logs/*.log; do echo "===== $f"; tail -n 120 "$f"; done || true
+
   phase0-boot:
     needs: unit
     runs-on: ubuntu-24.04

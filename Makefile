@@ -7,7 +7,8 @@ SMOKE_TIMEOUT ?= 240
 ISO := $(OUT)/images/stainless-phase0.iso
 
 .PHONY: help doctor fetch rootfs kernel image iso usb test smoke-bios smoke-uefi \
-        negative-test recovery-test bench verify release clean
+        negative-test recovery-test bench verify release clean \
+        phase1-rootfs phase1-bench
 
 help:
 	@echo "Stainless Linux build targets"
@@ -21,6 +22,10 @@ help:
 	@echo "  make smoke-uefi     Boot the ISO under QEMU/OVMF (fresh NVRAM), require markers"
 	@echo "  make negative-test  Prove the smoke harness fails on a missing marker / bad image"
 	@echo "  make verify         test + image + smoke-bios + smoke-uefi + negative-test"
+	@echo ""
+	@echo "Phase 1 (storage foundation)"
+	@echo "  make phase1-rootfs  Debian trixie rootfs with the Phase 1 desktop package set"
+	@echo "  make phase1-bench   SquashFS vs EROFS codec/level/block-size comparison"
 	@echo ""
 	@echo "Not implemented yet (fail explicitly): kernel usb recovery-test bench release"
 
@@ -68,6 +73,12 @@ bench:
 	@echo "FAIL: 'bench' is not implemented yet (no booted baseline to measure)."; exit 2
 
 verify: test image smoke-bios smoke-uefi negative-test
+
+phase1-rootfs:
+	@$(RUBY) build/phase1.rb rootfs
+
+phase1-bench: phase1-rootfs
+	@$(RUBY) build/phase1.rb bench
 
 release:
 	@echo "FAIL: 'release' is not implemented; no signed artifacts or release decision exist."; exit 2
