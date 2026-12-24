@@ -92,7 +92,7 @@ report["accel"] = kvm ? "kvm" : "tcg"
 boots = []
 opts[:boots].times do |i|
   boot_no = i + 1
-  log_path = File.join(opts[:out], "logs", "phase1-smoke-#{firmware}-boot#{boot_no}.serial.log")
+  log_path = File.join(opts[:out], "logs", "#{File.basename(report_path, '.json')}-boot#{boot_no}.serial.log")
   err_path = File.join(opts[:out], "logs", "phase1-smoke-#{firmware}-boot#{boot_no}.qemu.stderr.log")
   FileUtils.rm_f(log_path)
   FileUtils.rm_f(err_path)

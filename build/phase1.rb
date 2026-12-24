@@ -114,6 +114,18 @@ def build_rootfs
       rm -rf /var/lib/apt/lists/*
     SH
     run!(NAME, root_cmd("chroot", ROOTFS, "/bin/sh", "-c", script), env: { "LC_ALL" => "C" })
+    # Optimisation diagnostics: what pulls the largest installed packages, and
+    # a full installed-size listing. Written for review; not part of the image.
+    diag = <<~SH
+      apt-cache rdepends --installed --no-recurse libllvm19 mesa-libgallium libz3-4 \
+        cpp-14-x86-64-linux-gnu libperl5.40 perl-modules-5.40 systemd udev \
+        adwaita-icon-theme libgtk-3-common xserver-xorg-core firefox-esr 2>&1 || true
+      echo "===== installed sizes (kB) ====="
+      dpkg-query -W -f='${Installed-Size} ${Package}\\n' | sort -rn | head -n 60
+    SH
+    dout, = capture(*root_cmd("chroot", ROOTFS, "/bin/sh", "-c", diag))
+    FileUtils.mkdir_p(File.join(OUT, "reports"))
+    File.write(File.join(OUT, "reports", "phase1-rdepends.txt"), dout.to_s)
   ensure
     mounts.reverse_each do |dir|
       system(*root_cmd("umount", dir), out: File::NULL, err: File::NULL)

@@ -95,6 +95,8 @@ jobs:
           cat out/reports/artifacts-phase1.json || true
           cat out/reports/desktop-build.json || true
           grep -h '"result"\|"result_reason"\|"test_id"' out/reports/tests/phase1-*.json 2>/dev/null || true
+          echo "===== reverse-dependency diagnostics"
+          head -n 100 out/reports/phase1-rdepends.txt 2>/dev/null || true
           echo "===== guest measurements (BIOS boot 1)"
           grep -a "STAINLESS_MEM\|STAINLESS_PROC\|STAINLESS_BOOTTIME\|STAINLESS_SESSION_READY\|STAINLESS_STORAGE\|STAINLESS_TEST" out/logs/phase1-smoke-bios-boot1.serial.log 2>/dev/null | tail -n 70 || true
       - name: Upload Phase 1 evidence
@@ -109,7 +111,7 @@ jobs:
       - name: Failure logs
         if: failure()
         run: |
-          for f in out/logs/phase1-smoke-*.serial.log; do
+          for f in out/logs/phase1-*-boot*.serial.log; do
             [ -f "$f" ] || continue
             echo "===== $f (tail)"; tail -n 25 "$f"
           done || true
@@ -118,7 +120,7 @@ jobs:
         if: failure()
         run: |
           echo "===== module / storage / memory diagnostics"
-          grep -a -i "insmod\|MODFAIL\|unknown symbol\|disagrees\|vermagic\|DATA_FAIL\|ROOT_FAIL\|STAINLESS_MEM\|STAINLESS_STORAGE\|STAINLESS_SESSION_READY\|TESTS_DONE\|STAINLESS_TEST .*FAIL" out/logs/phase1-smoke-*.serial.log 2>/dev/null | head -n 60 || true
+          grep -a -i "insmod\|MODFAIL\|unknown symbol\|disagrees\|vermagic\|DATA_FAIL\|ROOT_FAIL\|STAINLESS_MEM\|STAINLESS_STORAGE\|STAINLESS_SESSION_READY\|TESTS_DONE\|STAINLESS_TEST .*FAIL" out/logs/phase1-*-boot*.serial.log 2>/dev/null | head -n 60 || true
 
   phase0-boot:
     needs: unit
