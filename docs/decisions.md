@@ -6,10 +6,12 @@ Concise records of choices made while executing the plan. Open choices stay open
 - Pinned `https://snapshot.debian.org/archive/debian/20261214T204653Z` (trixie, amd64).
 - The timestamp was checked against snapshot.debian.org's `project/trace` listing before pinning.
 - Authentication: debootstrap verifies `Release.gpg` with `debian-archive-keyring_2025.1_all.deb`
-  taken from the same snapshot over HTTPS. That keyring .deb is bootstrapped over TLS on first
-  fetch; its sha256 is recorded in the build log and pinned in `build/lock.yml` after the first
-  verified build (currently `null`). This limitation is explicit: a signed download is not a
-  verified firmware boot chain.
+  taken from the same snapshot over HTTPS. That keyring .deb was bootstrapped over TLS on the first
+  CI run; its sha256 `9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac` (CI run
+  51531579396, 2026-12-24) is now pinned in `build/lock.yml`. This limitation is explicit: a
+  signed download is not a verified firmware boot chain.
+- GitHub-hosted `ubuntu-24.04` runners expose `/dev/kvm` without read/write access for the job user
+  (CI run 51531579396 doctor report), so QEMU smoke boots run under TCG (`-accel tcg -cpu max`).
 
 ## D-002 · Limine v12.12.0 built from the pinned source tarball
 - Release `v12.12.0` (2026-12-16); `limine-12.12.0.tar.xz` sha256

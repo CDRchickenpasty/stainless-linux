@@ -72,9 +72,9 @@ def build_rootfs
                       d.fetch("suite"), ROOTFS, d.fetch("snapshot")))
 
   # Make the snapshot keyring explicit inside the chroot for apt-get update.
-  trusted = File.join(ROOTFS, "etc", "apt", "trusted.gpg.d")
-  FileUtils.mkdir_p(trusted)
-  FileUtils.cp(keyring, File.join(trusted, "stainless-archive-keyring.gpg"))
+  # debootstrap runs as root, so the chroot tree is root-owned: install via sudo.
+  trusted_file = File.join(ROOTFS, "etc", "apt", "trusted.gpg.d", "stainless-archive-keyring.gpg")
+  run!(NAME, root_cmd("install", "-D", "-m", "0644", keyring, trusted_file))
 
   mounts = []
   begin

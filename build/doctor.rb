@@ -90,6 +90,6 @@ puts "  uid / sudo      : #{Process.uid} / #{sudo_ok ? 'non-interactive sudo OK'
 puts "  KVM             : #{kvm_rw ? 'usable (/dev/kvm rw)' : (kvm ? 'present but not rw' : 'absent -> TCG emulation')}"
 puts "  OVMF firmware   : #{ovmf ? "#{ovmf[:code]} + #{ovmf[:vars]}" : 'MISSING (UEFI smoke will report BLOCKED)'}"
 puts "  free disk       : #{disk_free_bytes ? "#{disk_free_bytes} bytes" : 'unknown'}"
-pairs = tools.map { |t| "#{t}=#{tool_report[t][:path] ? 'ok' : 'MISSING'}" }
+pairs = tools.map { |t| "#{t}=#{tool_report[t]['path'] ? 'ok' : 'MISSING'}" }
 puts "  tools           : #{pairs.join(' ')}"
 puts "  report          : #{path}"

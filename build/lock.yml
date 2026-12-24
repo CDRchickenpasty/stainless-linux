@@ -11,7 +11,8 @@ debian:
   # HTTPS on first fetch; sha256 pinned here after the first verified CI build.
   keyring:
     url: "https://snapshot.debian.org/archive/debian/20261214T204653Z/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb"
-    sha256: null
+    # Recorded by CI run 51531579396 (2026-12-24) from the pinned snapshot URL.
+    sha256: "9ea7778e443144ca490668737a8ab22dd3e748bb99e805e22ec055abeb3c7fac"
   packages:
     - busybox-static
     - runit
