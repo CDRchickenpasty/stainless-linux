@@ -279,6 +279,7 @@ def assemble_disk(root_info, initramfs_info, esp_info, data_info, m)
 
   FileUtils.mkdir_p(File.dirname(DISK_IMG))
   FileUtils.rm_f(DISK_IMG)
+  File.open(DISK_IMG, "wb") {} # File.truncate needs an existing file
   File.truncate(DISK_IMG, total_sectors * 512)
   run!(NAME, ["sgdisk", "-Z", DISK_IMG])
   run!(NAME, ["sgdisk",
