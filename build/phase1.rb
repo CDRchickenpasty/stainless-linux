@@ -7,7 +7,8 @@
 #            Phase 1 desktop package set into out/build/phase1/root.
 #   bench  : compare SquashFS and EROFS codecs/levels/block sizes on the same
 #            payload (rootfs minus /boot, apt caches, docs, logs). Measures
-#            compressed bytes, build time and cold-cache sample read time.
+#            compressed bytes, build time and a cold-cache 150-file sample
+#            latency (aggregate open+read+decompress; not an image-wide read test).
 #
 # Outputs: out/build/phase1/*, out/reports/phase1-compression.json, out/logs/phase1.log
 
@@ -114,6 +115,46 @@ def build_rootfs
       rm -rf /var/lib/apt/lists/*
     SH
     run!(NAME, root_cmd("chroot", ROOTFS, "/bin/sh", "-c", script), env: { "LC_ALL" => "C" })
+
+    # Build a tiny package whose postinst calls systemd tools, install it in
+    # the chroot and record what happens without systemd as init (T-P1-11).
+    probe_dir = File.join(BASE, "systemd-probe-pkg")
+    FileUtils.rm_rf(probe_dir)
+    FileUtils.mkdir_p(File.join(probe_dir, "DEBIAN"))
+    File.write(File.join(probe_dir, "DEBIAN", "control"), <<~CONTROL)
+      Package: stainless-systemd-probe
+      Version: 1.0
+      Section: misc
+      Priority: optional
+      Architecture: amd64
+      Maintainer: Stainless Linux <root@localhost>
+      Description: Records a systemd-expecting postinst under non-systemd init
+    CONTROL
+    FileUtils.cp(File.join(ROOT, "boot/phase1/systemd-probe.postinst"),
+                 File.join(probe_dir, "DEBIAN", "postinst"))
+    File.chmod(0o755, File.join(probe_dir, "DEBIAN", "postinst"))
+    probe_deb = File.join(BASE, "stainless-systemd-probe.deb")
+    run!(NAME, ["dpkg-deb", "--build", probe_dir, probe_deb])
+    run!(NAME, root_cmd("install", "-m", "0644", probe_deb, File.join(ROOTFS, "tmp", "probe.deb")))
+    pout, pst = capture(*root_cmd("chroot", ROOTFS, "dpkg", "-i", "/tmp/probe.deb"))
+    FileUtils.mkdir_p(File.join(OUT, "reports"))
+    File.write(File.join(OUT, "reports", "phase1-systemd-postinst-chroot.log"),
+               "dpkg -i /tmp/probe.deb exit=#{pst&.exitstatus}\n#{pout}\n")
+    run!(NAME, root_cmd("rm", "-f", File.join(ROOTFS, "tmp", "probe.deb")))
+
+    # Record every installed package that ships systemd units and the reverse
+    # dependencies of systemd/udev under runit (T-P1-11 evidence, D-011).
+    sdiag = <<~SH
+      echo "===== installed packages shipping systemd unit files ====="
+      dpkg-query -S '/usr/lib/systemd/system/*' '/lib/systemd/system/*' '/etc/systemd/system/*' '/usr/lib/systemd/user/*' 2>/dev/null | cut -d: -f1 | sort -u
+      echo "===== apt-cache rdepends --installed --no-recurse systemd udev systemd-sysv libpam-systemd dbus-user-session ====="
+      apt-cache rdepends --installed --no-recurse systemd udev systemd-sysv libpam-systemd dbus-user-session 2>&1 || true
+      echo "===== installed packages matching systemd|udev|dbus|pipewire|wireplumber|init-system|elogind ====="
+      dpkg-query -W -f='${Package} ${Version}\\n' 2>/dev/null | grep -Ei 'systemd|udev|dbus|pipewire|wireplumber|init-system|elogind' || true
+    SH
+    sout, = capture(*root_cmd("chroot", ROOTFS, "/bin/sh", "-c", sdiag))
+    File.write(File.join(OUT, "reports", "phase1-systemd-deps.txt"), sout.to_s)
+
     # Optimisation diagnostics: what pulls the largest installed packages, and
     # a full installed-size listing. Written for review; not part of the image.
     diag = <<~SH
@@ -231,7 +272,9 @@ def measure_reads(img, id)
     dt = Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0
     mbps = dt.positive? ? ((total_bytes / 1_000_000.0) / dt).round(2) : nil
     { "mounted" => true, "cold_cache_sample_files" => files.size, "bytes_read" => total_bytes,
-      "seconds" => dt.round(3), "mb_per_s" => mbps }
+      "seconds" => dt.round(4), "mb_per_s" => mbps,
+      "method" => "aggregate latency for the whole cold-cache 150-file sample (open+read+decompress), not a single-file or image-wide cold-read throughput",
+      "cache_drop_command" => "sync; echo 3 > /proc/sys/vm/drop_caches (host root, after mount -o loop,ro)" }
   ensure
     system(*root_cmd("umount", mnt), out: File::NULL, err: File::NULL)
     FileUtils.rmdir(mnt) if File.directory?(mnt) && Dir.empty?(mnt)
@@ -262,7 +305,7 @@ def run_variant(id, tool, args, payload, raw_bytes)
       "sha256" => sha256(img)
     )
     entry["read"] = measure_reads(img, id)
-    log(NAME, format("%-20s bytes=%-10d ratio=%.4f build=%6.2fs read=%s", id, size,
+    log(NAME, format("%-20s bytes=%-10d ratio=%.4f build=%6.2fs cold150=%s", id, size,
                      entry["ratio_vs_raw"], dt,
                      entry["read"]["mounted"] ? "#{entry['read']['seconds']}s" : "n/a"))
   else
@@ -299,22 +342,28 @@ def run_bench
     "method" => {
       "payload" => "phase1 rootfs minus /boot, apt caches, docs, man/info, logs, pseudo-fs contents",
       "build_seconds" => "wall time of mksquashfs/mkfs.erofs on the payload (host, page cache warm)",
-      "read" => "loop-mount read-only, drop_caches, then sequential read of a deterministic 150-file sample (2 KiB..256 KiB); includes block decompression"
+      "read" => "aggregate wall latency of a cold-cache 150-file sample: image mounted `mount -o loop,ro` on the host, host page cache dropped with `sync; echo 3 > /proc/sys/vm/drop_caches`, then 150 deterministic files (2 KiB..256 KiB each) opened and read sequentially; includes on-demand block decompression. NOT a single-file latency and NOT an image-wide cold-read throughput; bytes_read is reported per variant.",
+      "read_files_selection" => "sorted readable regular files 2 KiB..256 KiB, one every floor(count/150) entries, first 150"
     },
     "payload" => stats,
     "variants" => variants,
-    "selection" => { "rule" => "pending review of this report", "chosen" => nil }
+    "selection" => {
+      "rule" => "provisional: SquashFS zstd-15 per docs/decisions.md D-010; per-codec guest boot-time comparison UNTESTED (T-P1-10)",
+      "chosen" => "squashfs-zstd-15"
+    }
   }
   FileUtils.mkdir_p(File.join(OUT, "reports"))
   path = File.join(OUT, "reports", "phase1-compression.json")
   File.write(path, JSON.pretty_generate(report) + "\n")
   ok = variants.select { |v| v["status"] == "ok" }
   best = ok.min_by { |v| v["bytes"] }
-  lines = [format("%-20s %12s %8s %9s %6s %8s", "variant", "bytes", "ratio", "build_s", "mnt", "read_s")]
+  lines = [format("%-20s %12s %7s %8s %5s %10s %12s %9s", "variant", "bytes", "ratio", "build_s",
+                  "files", "sample_B", "cold150_s", "sample_MB/s")]
   ok.sort_by { |v| v["bytes"] }.each do |v|
     r = v["read"] || {}
-    lines << format("%-20s %12d %8.4f %9.2f %6s %8s", v["id"], v["bytes"], v["ratio_vs_raw"],
-                    v["build_seconds"], r["mounted"] ? "yes" : "no", r["seconds"].inspect)
+    lines << format("%-20s %12d %7.4f %8.2f %5s %10s %12s %9s", v["id"], v["bytes"], v["ratio_vs_raw"],
+                    v["build_seconds"], r["cold_cache_sample_files"].inspect, r["bytes_read"].inspect,
+                    r["seconds"].inspect, r["mb_per_s"].inspect)
   end
   variants.reject { |v| v["status"] == "ok" }.each do |v|
     lines << format("%-20s UNSUPPORTED exit=%s", v["id"], v["exit_status"].inspect)

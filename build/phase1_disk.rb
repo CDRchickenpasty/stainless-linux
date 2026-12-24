@@ -39,6 +39,13 @@ P1_SIZE = 2048
 P2_START = 4096
 P2_SIZE = 196_608 # 96 MiB
 P3_START = P2_START + P2_SIZE
+# Root partition is fixed at 412 MiB (see docs/decisions.md D-013): the Phase 1
+# root image is ~403.7 MB, leaving ~27 MiB for Phase 2 (<=8 MiB) and Phase 3
+# (<=16 MiB) additions under a 24 MiB reserved headroom budget. 412 MiB is the
+# largest size that keeps the raw GPT image under 1 GiB (1023 MiB virtual).
+ROOT_PART_MIB = 412
+P3_SIZE = ROOT_PART_MIB * 2048
+MIN_ROOT_HEADROOM = 24 * 1024 * 1024
 P4_SIZE = 1_048_576 # 512 MiB
 
 def sudo_prefix
@@ -56,11 +63,11 @@ end
 
 def overlay_rootfs(m, gen)
   stage = File.join(OUT, "stage", "desktop", "bin")
-  %w[dwm pelican narwhal].each do |b|
+  %w[dwm pelican narwhal glxprobe].each do |b|
     die "desktop binary missing: #{File.join(stage, b)} (run `make desktop`)" unless File.file?(File.join(stage, b))
   end
   run!(NAME, root_cmd("install", "-d", File.join(ROOTFS, "usr/local/bin")))
-  %w[dwm pelican narwhal].each do |b|
+  %w[dwm pelican narwhal glxprobe].each do |b|
     run!(NAME, root_cmd("install", "-m", "0755", File.join(stage, b), File.join(ROOTFS, "usr/local/bin", b)))
   end
   scripts = {
@@ -101,7 +108,8 @@ def overlay_rootfs(m, gen)
     "architecture" => "amd64",
     "kernel_release" => m["kernel_release"],
     "packages" => m["packages"],
-    "root" => { "fstype" => ENV.fetch("ROOT_FS", "squashfs"), "codec_args" => ENV.fetch("ROOT_ARGS", "-comp zstd -Xcompression-level 15") },
+    "root" => { "fstype" => ENV.fetch("ROOT_FS", "squashfs"), "codec_args" => ENV.fetch("ROOT_ARGS", "-comp zstd -Xcompression-level 15"),
+                "partition_mib" => ROOT_PART_MIB, "headroom_budget_bytes" => MIN_ROOT_HEADROOM },
     "subvolumes" => subvols,
     "mounts" => { "@config" => "/stainless/config", "@appdata" => "/stainless/appdata", "@home" => "/home" },
     "desktop" => { "wm" => "dwm", "terminal" => "pelican", "explorer" => "narwhal", "shell" => "fish", "audio" => "pipewire+wireplumber" }
@@ -297,10 +305,16 @@ end
 
 def assemble_disk(root_info, initramfs_info, esp_info, data_info, m)
   root_bytes = root_info.fetch("bytes")
-  root_sectors = (root_bytes + 511) / 512
-  p3_size = ((root_sectors + 2047) / 2048) * 2048
+  p3_size = P3_SIZE
+  root_part_bytes = p3_size * 512
+  headroom = root_part_bytes - root_bytes
+  die "root image (#{root_bytes} B) does not fit the #{ROOT_PART_MIB} MiB root partition (#{root_part_bytes} B)" unless headroom.positive?
+  if headroom < MIN_ROOT_HEADROOM
+    die "root headroom #{headroom} B is below the reserved Phase 2+3 budget #{MIN_ROOT_HEADROOM} B (see docs/decisions.md D-013)"
+  end
   p4_start = P3_START + p3_size
   total_sectors = p4_start + P4_SIZE + 2048
+  die "disk virtual size #{total_sectors * 512} B exceeds 1 GiB" if total_sectors * 512 > 1024 * 1024 * 1024
 
   FileUtils.mkdir_p(File.dirname(DISK_IMG))
   FileUtils.rm_f(DISK_IMG)
@@ -330,6 +344,8 @@ def assemble_disk(root_info, initramfs_info, esp_info, data_info, m)
       "bios_boot" => { "start_sector" => P1_START, "sectors" => P1_SIZE },
       "esp" => { "start_sector" => P2_START, "sectors" => P2_SIZE, "bytes" => esp_info["bytes"], "sha256" => esp_info["sha256"] },
       "root" => { "start_sector" => P3_START, "sectors" => p3_size, "bytes" => root_info["bytes"],
+                  "partition_bytes" => root_part_bytes, "image_bytes" => root_bytes,
+                  "headroom_bytes" => headroom, "headroom_budget_bytes" => MIN_ROOT_HEADROOM,
                   "sha256" => root_info["sha256"], "fstype" => root_info["fstype"], "args" => root_info["args"] },
       "data" => { "start_sector" => p4_start, "sectors" => P4_SIZE, "bytes" => data_info["bytes"],
                   "sha256" => data_info["sha256"], "subvolumes" => data_info["subvolumes"] }
@@ -341,7 +357,7 @@ def assemble_disk(root_info, initramfs_info, esp_info, data_info, m)
   FileUtils.mkdir_p(File.dirname(REPORT))
   File.write(REPORT, JSON.pretty_generate(artifacts) + "\n")
   log(NAME, "disk image: #{DISK_IMG} bytes=#{artifacts['disk']['bytes']} (virtual #{artifacts['disk']['virtual_bytes']}) sha256=#{artifacts['disk']['sha256']}")
-  log(NAME, "root=#{root_info['bytes']} bytes (#{root_info['fstype']} #{root_info['args']}), initramfs=#{initramfs_info['bytes']} bytes, esp=#{esp_info['bytes']} bytes, data=#{data_info['bytes']} bytes")
+  log(NAME, "root=#{root_info['bytes']} bytes (#{root_info['fstype']} #{root_info['args']}), partition=#{root_part_bytes} bytes (#{ROOT_PART_MIB} MiB), headroom=#{headroom} bytes, initramfs=#{initramfs_info['bytes']} bytes, esp=#{esp_info['bytes']} bytes, data=#{data_info['bytes']} bytes")
 end
 
 def fresh?

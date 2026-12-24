@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stainless Linux · systemd-probe package postinst.
+# Installed in the rootfs chroot during build (dpkg -i) and re-executed inside
+# the guest under runit by the selftest (T-P1-11). It records, rather than
+# hides, what happens when a maintainer script assumes systemd is PID 1.
+echo "pid1=$(cat /proc/1/comm 2>/dev/null || echo unknown)"
+probe() {
+  echo "+ $*"
+  "$@" 2>&1
+  echo "rc=$?"
+}
+probe systemctl daemon-reload
+probe systemctl enable stainless-probe.service
+probe systemctl start stainless-probe.service
+probe deb-systemd-helper enable stainless-probe.service
+probe deb-systemd-invoke start stainless-probe.service
+exit 0

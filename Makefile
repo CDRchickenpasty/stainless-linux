@@ -8,7 +8,7 @@ ISO := $(OUT)/images/stainless-phase0.iso
 
 .PHONY: help doctor fetch rootfs kernel image iso usb test smoke-bios smoke-uefi \
         negative-test recovery-test bench verify release clean \
-        phase1-rootfs phase1-bench desktop phase1-disk \
+        phase1-rootfs phase1-bench desktop phase1-disk phase1-budget \
         phase1-smoke-bios phase1-smoke-uefi phase1-persist phase1-negative
 
 help:
@@ -29,6 +29,7 @@ help:
 	@echo "  make phase1-bench   SquashFS vs EROFS codec/level/block-size comparison"
 	@echo "  make desktop        Build dwm fork, Pelican and Narwhal into out/stage/desktop"
 	@echo "  make phase1-disk    Build the GPT disk (ESP + read-only root + Btrfs data)"
+	@echo "  make phase1-budget  Assert root image fits the 412 MiB root partition with reserved headroom"
 	@echo "  make phase1-smoke-bios / phase1-smoke-uefi   QEMU disk boot + in-guest tests"
 	@echo "  make phase1-persist Two-boot persistence test (config token survives reboot)"
 	@echo "  make phase1-negative Corrupted root/truncated disk rejection test"
@@ -91,6 +92,9 @@ desktop:
 
 phase1-disk: phase1-rootfs desktop fetch
 	@$(RUBY) build/phase1_disk.rb disk
+
+phase1-budget: phase1-disk
+	@$(RUBY) tests/images/phase1_budget.rb --out "$(OUT)"
 
 SMOKE_TIMEOUT_P1 ?= 480
 P1_DISK := $(OUT)/images/stainless-phase1-disk.img

@@ -21,6 +21,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends ruby-full
       - name: Unit tests
         run: make test
+      - name: Upload unit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          path: out/reports/tests/unit.json
 
   phase1-storage:
     needs: unit
@@ -51,6 +58,7 @@ jobs:
           if-no-files-found: warn
           path: |
             out/reports/phase1-compression.json
+            out/reports/phase1-compression.txt
             out/reports/phase1-packages.txt
             out/logs/phase1.log
       - name: Failure logs
@@ -81,6 +89,8 @@ jobs:
         run: make desktop
       - name: Assemble Phase 1 disk image
         run: make phase1-disk
+      - name: Phase 1 root partition headroom assertion (T-P1-09)
+        run: make phase1-budget
       - name: Phase 1 BIOS disk smoke + in-guest tests
         run: make phase1-smoke-bios
       - name: Phase 1 UEFI disk smoke + in-guest tests
@@ -97,6 +107,8 @@ jobs:
           grep -h '"result"\|"result_reason"\|"test_id"' out/reports/tests/phase1-*.json 2>/dev/null || true
           echo "===== reverse-dependency diagnostics"
           head -n 100 out/reports/phase1-rdepends.txt 2>/dev/null || true
+          echo "===== systemd unit/dependency diagnostics"
+          head -n 80 out/reports/phase1-systemd-deps.txt 2>/dev/null || true
           echo "===== guest measurements (BIOS boot 1)"
           grep -a "STAINLESS_MEM\|STAINLESS_PROC\|STAINLESS_BOOTTIME\|STAINLESS_SESSION_READY\|STAINLESS_STORAGE\|STAINLESS_TEST" out/logs/phase1-smoke-bios-boot1.serial.log 2>/dev/null | tail -n 70 || true
       - name: Upload Phase 1 evidence

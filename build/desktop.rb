@@ -80,6 +80,12 @@ apps.each do |name, spec|
   build_one.call(name, nil, cmd)
 end
 
+# GLX probe used by the in-guest GLX/DRI-disabled verification (T-P1-16).
+out = File.join(STAGE, "bin", "glxprobe")
+cmd = ["gcc", "-Os", "-Wall", "-Wextra", "-std=c11", "-D_GNU_SOURCE",
+       File.join(ROOT, "apps/glxprobe/glxprobe.c"), "-o", out, "-lX11", "-ldl"]
+build_one.call("glxprobe", nil, cmd)
+
 gcc_ver = capture("gcc", "--version")[0]&.lines&.first&.strip
 FileUtils.mkdir_p(File.join(OUT, "reports"))
 File.write(File.join(OUT, "reports", "desktop-build.json"), JSON.pretty_generate({

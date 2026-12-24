@@ -89,7 +89,7 @@ payload raw 1,099,196,xxx bytes — see report):
   because runsv creates `supervise/` directories.
 
 ## D-008 · Phase 1 desktop session ownership under runit
-- Services: `xorg` (Xorg :0, dummy driver, 1024x768, 8 MiB VRAM), `net` (BusyBox udhcpc on eth0),
+- Services: `xorg` (Xorg :0, dummy driver, 1024x768, 4 MiB VRAM, GLX/DRI disabled per D-014), `net` (BusyBox udhcpc on eth0),
   `session` (chpst as stainless: dbus session bus, pipewire, wireplumber, xsetroot, dwm),
   `readiness` (waits ≤60s + 30s, prints storage/memory/boot-time/process-RSS markers),
   `selftest` (in-guest functional tests, prints `STAINLESS_TEST` lines).
@@ -122,3 +122,79 @@ payload raw 1,099,196,xxx bytes — see report):
   /usr/share 180 MB, /lib/modules 100 MB). libllvm19/mesa/libz3/cpp-14 (~230 MB installed) are
   transitive dependencies of the Xorg/GTK stack and are the next optimisation target
   (reverse-dependency diagnostics recorded in `out/reports/phase1-rdepends.txt`).
+
+## D-010 · Compression choice is PROVISIONAL (zstd-15 over xz-bcj)
+- Chosen: SquashFS zstd-15, 403,513,344 B, build 71.14 s, cold 150-file sample 0.039 s
+  (f4a9216 measurement; aggregate sample latency, method footnote in progress.md).
+- Alternative: SquashFS xz-bcj, 369,659,904 B (33,853,440 B / 8.4 % smaller), build 255.38 s,
+  cold 150-file sample 0.194 s.
+- Priority-order reasoning: RAM (#1) is equal for both; storage (#6) is satisfied by both
+  configurations inside the 512 MB budget (403.5 MB vs 369.7 MB); therefore boot/read latency
+  (#12) and build time decide in favour of zstd-15. This is a **PROVISIONAL** trade-off until
+  per-codec guest boot times are measured under the §8 protocol (test ID **T-P1-10**, UNTESTED).
+- The spec asks to seek further reductions even when under budget: the next candidate to test is
+  xz-bcj — switch to it if guest boot times are equivalent within noise, gaining 33.85 MB — and
+  erofs-zstd once a newer erofs-utils supports it. Re-measure the cold-read column with the
+  corrected method (Fix 4, T-P1-01) before any switch.
+
+## D-011 · systemd/udev under runit — recorded gap (not closed)
+Decision 07 makes runit PID 1, yet the Debian package closure installs systemd (9,944 kB) and
+udev (10,236 kB). Installed packages with systemd dependencies / unit files and their disposition:
+- **pipewire, wireplumber** — ship systemd user units (install log: `pipewire.service.wants/wireplumber.service`); compatible runit/session definition supplied: `boot/phase1/services/session/run` + `boot/phase1/session.sh` start both under the stainless session; verified T-P1-04 audio test.
+- **dbus / dbus-user-session** — systemd socket/unit files shipped; compatible session handling supplied: `dbus-daemon --session` started in `boot/phase1/session.sh`; used by PipeWire/WirePlumber and Firefox.
+- **xserver-xorg-core** — reverse-depends on systemd/udev libraries; run directly by `boot/phase1/services/xorg/run`; no logind/udev hotplug integration; flagged **partial/unsupported** for real input-device hotplug (dummy driver verified T-P1-04/05).
+- **udev** — installed via xserver-xorg-core and initramfs-tools-core; `udevd` is NOT started under runit and no compatible runit definition is supplied: flagged **unsupported** (udev rules/hotplug inactive; virtio_net loaded by explicit modprobe).
+- **systemd, systemd-sysv, libpam-systemd** — installed as transitive dependencies; systemd is not PID 1: `systemctl`/unit management flagged **unsupported** (runit definitions supplied for Stainless's own services instead).
+- **initramfs-tools-core** — depends on udev only for initramfs build hooks; no runtime service required (postinst ran in chroot).
+Test ID **T-P1-11**: rootfs build installs a tiny package `stainless-systemd-probe` whose postinst calls `systemctl daemon-reload/enable/start`, `deb-systemd-helper enable`, and `deb-systemd-invoke start`; `dpkg -i` output is recorded to `out/reports/phase1-systemd-postinst-chroot.log`, the postinst is re-executed in the guest under runit by selftest with `STAINLESS_SYSTEMD_PROBE` markers, and `out/reports/phase1-systemd-deps.txt` records installed packages shipping unit files plus reverse dependencies. Status: UNTESTED until CI runs on the fix commit; the gap is not closed by this test.
+
+## D-012 · Network benchmark scope gap (dhcpcd → udhcpc)
+Replacing the respawning dhcpcd (6 processes) with single-process BusyBox udhcpc measures only
+cold connection and RAM saving. Decision 51 and §5 also require reconnect after sleep, Wi-Fi
+switching, and size comparison. Test IDs: **T-P1-12** full network benchmark scope (UNTESTED;
+cold connect is covered inside T-P1-04's `network=PASS`), **T-P1-13** reconnect after suspend/sleep
+(UNTESTED: no suspend test in QEMU TCG), **T-P1-14** Wi-Fi switching (BLOCKED: QEMU runner has no
+Wi-Fi hardware/firmware), **T-P1-15** candidate comparison (UNTESTED: dhcpcd vs udhcpc vs
+NetworkManager/iwd on cold connect, reconnect, Wi-Fi switch, RAM and size). The RSS saving must
+not be read as a complete benchmark.
+
+## D-013 · Root partition slack budget (binding constraint)
+- Measured baseline: root partition 386 MiB = 404,750,336 B; root image on 957afb1 = 403,734,528 B
+  → only **1,015,808 B** slack. Phase 2 adds generation manifests, a snapshot journal and a
+  transaction service; Phase 3 adds installer and recovery.
+- Decision: widen the Phase 1 GPT root partition to **412 MiB** (432,013,312 B, 843,776 sectors at
+  sector 200,704). Data partition moves to sector 1,044,480; raw GPT virtual image is
+  1,072,693,248 B (1023 MiB), still under 1 GiB; measured headroom on a ~403.7 MB image is
+  ≈ 28.0 MiB (≥ 24 MiB).
+- Reserved growth budget: **Phase 2 ≤ 8 MiB; Phase 3 ≤ 16 MiB; total ≤ 24 MiB**
+  (`MIN_ROOT_HEADROOM = 24 * 1024 * 1024` in `build/phase1_disk.rb`). The builder dies if the root
+  image does not fit or headroom falls below the reserved budget; test ID **T-P1-09**
+  (`tests/images/phase1_budget.rb`, evidence `out/reports/tests/phase1-budget.json`,
+  fields recorded in `out/reports/artifacts-phase1.json` root partition entry) asserts
+  image < partition, headroom ≥ budget, partition = 412 MiB and virtual disk ≤ 1 GiB.
+- Growth mechanism before the budget is exceeded: edit `ROOT_PART_MIB` in `build/phase1_disk.rb`
+  (maximum 413 MiB while keeping the raw virtual disk ≤ 1 GiB), update this record, rebuild and
+  re-verify BIOS/UEFI (T-P1-04/05); growing further requires an explicit decision to raise the
+  1 GiB raw-disk envelope or shrink the 512 MiB data partition.
+- Status: the 412 MiB layout and T-P1-09 require the CI run on this fix commit to be verified.
+
+## D-014 · GLX/DRI disabled in Xorg — RAM over compatibility trade-off
+Disabling Xorg GLX/DRI modules and reducing VideoRam from 32→8→4 MiB cut Xorg RSS 63,868 →
+14,884 kB (−48,984 kB, −76.7 %) and readiness used memory 186,240 → 140,212 kB (−24.7 %).
+Priority-order resolution: RAM (#1) over software compatibility (#3); gaming (#5) is lower still.
+Observed effects: Firefox ESR still launches and maps its window under the disabled configuration
+(T-P1-04 `firefox` test PASS, 16–48 s TCG). Firefox WebGL/video playback under disabled GLX is
+**UNTESTED (T-P1-17)**; the optional gaming Box (Wine/Proton requiring GL/DRI) is **UNTESTED
+(T-P1-18)**. GLX client check **T-P1-16**: `glxprobe` (dlopen libGL.so.1, query
+glXQueryExtension) must run cleanly and report `libgl=loaded glx=absent`; status UNTESTED until
+CI on this commit. Revert path: remove the `Section "Module"` Disable lines and raise VideoRam in
+`boot/phase1/xorg.conf`.
+
+## D-015 · PipeWire/WirePlumber idle cost is an optimisation candidate
+Measured idle RSS: pipewire 6,776 kB + wireplumber 12,948 kB = **19,724 kB (~19.3 MiB)** with no
+audio client, which conflicts with "start optional helpers only when needed". Not changed this
+session (would need an on-demand supervisor and audio-session regression tests). Proposed test
+ID **T-P1-19** (UNTESTED): start PipeWire/WirePlumber on first audio client, stop after idle
+timeout, verify audio readiness still passes and measure idle RAM under the 60 s settle protocol.
+Priority tension: RAM (#1) vs audio compatibility (#3) — keep the stack decision 50 unchanged
+until measured.

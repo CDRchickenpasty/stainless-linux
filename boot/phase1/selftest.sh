@@ -142,6 +142,33 @@ if [ "$FFOK" = 1 ]; then ok firefox; log "firefox_window_seconds=$FF_SECS"; else
 killall_q firefox-esr firefox firefox-bin pelican narwhal
 sleep 0.5
 
+# --- GLX client under the GLX/DRI-disabled Xorg (T-P1-16) --------------------
+if [ -x /usr/local/bin/glxprobe ]; then
+  GOUT=$($RUN /usr/local/bin/glxprobe 2>&1)
+  GRC=$?
+  case "$GOUT" in
+    *libgl=loaded*glx=absent*) GOK=1 ;;
+    *) GOK=0 ;;
+  esac
+  log "glx_client_output=$(printf '%s' "$GOUT" | tr '\n' ';') rc=$GRC"
+  if [ "$GRC" = 0 ] && [ "$GOK" = 1 ]; then ok glx_client; else bad glx_client "rc=$GRC output=$GOUT"; fi
+else
+  bad glx_client "glxprobe missing"
+fi
+
+# --- systemd-expecting postinst under runit (T-P1-11) ------------------------
+# Records what happens; the systemd/runit gap is NOT closed by this test.
+PROBE=/var/lib/dpkg/info/stainless-systemd-probe.postinst
+if [ -x "$PROBE" ]; then
+  SOUT=$("$PROBE" 2>&1)
+  SRC=$?
+  printf '%s\n' "$SOUT" | sed 's/^/STAINLESS_SYSTEMD_PROBE /'
+  ok systemd_postinst
+  log "systemd_postinst_rc=$SRC recorded=1 gap_closed=0"
+else
+  bad systemd_postinst "probe postinst missing"
+fi
+
 # --- writable data subvolumes (as stainless) ---------------------------------
 if $RUN sh -c 'echo ok > /home/stainless/home-probe' 2>/dev/null \
    && $RUN sh -c 'echo ok > /stainless/appdata/appdata-probe' 2>/dev/null; then
