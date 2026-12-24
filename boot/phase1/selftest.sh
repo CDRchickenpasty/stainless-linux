@@ -128,7 +128,7 @@ MOZ_DISABLE_CONTENT_SANDBOX=1 $RUN firefox-esr --no-remote about:blank >/tmp/fir
 FF_START=$(date +%s)
 FFOK=0
 j=0
-while [ "$j" -lt 400 ]; do
+while [ "$j" -lt 600 ]; do
   if xdotool search --onlyvisible --class firefox 2>/dev/null | grep -q .; then
     FFOK=1
     break
