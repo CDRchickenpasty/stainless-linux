@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ruby
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ruby-full
+      - name: Unit tests
+        run: make test
+
+  phase0-boot:
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ruby-full debootstrap gpg dpkg-dev ca-certificates curl \
+            qemu-system-x86 ovmf xorriso squashfs-tools cpio gzip tar \
+            build-essential clang lld llvm nasm mtools
+      - name: Doctor (record capabilities)
+        run: make doctor
+      - name: Fetch, verify and build pinned Limine
+        run: make fetch
+      - name: Build pinned Debian rootfs
+        run: make rootfs
+      - name: Assemble Phase 0 image
+        run: make image
+      - name: Smoke BIOS (SeaBIOS)
+        run: make smoke-bios
+      - name: Smoke UEFI (OVMF, fresh NVRAM)
+        run: make smoke-uefi
+      - name: Negative harness tests
+        run: make negative-test
+      - name: Show reports
+        if: always()
+        run: |
+          cat out/reports/doctor.json || true
+          cat out/reports/artifacts-phase0.json || true
+          cat out/reports/tests/*.json || true
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          path: |
+            out/reports/
+            out/logs/
+            out/images/stainless-phase0.iso
+      - name: Failure logs
+        if: failure()
+        run: |
+          for f in out/logs/*.log; do echo "===== $f"; tail -n 120 "$f"; done || true

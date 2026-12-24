@@ -1,0 +1,12 @@
+#!/bin/sh
+# runit service · readiness certificate.
+# Runs inside the guest under runsv: proves the kernel, early userspace and
+# runit supervision are alive by printing guest-derived facts on the console.
+exec 2>&1
+GEN="$(cat /etc/stainless/generation 2>/dev/null || echo unknown)"
+ARCH="$(uname -m)"
+REL="$(uname -r)"
+printf 'STAINLESS_READY schema=1 generation=%s arch=%s kernel=%s pid=%s\n' "$GEN" "$ARCH" "$REL" "$$"
+STATUS="$(sv status /etc/service/readiness 2>/dev/null | head -n 1 || true)"
+printf 'STAINLESS_SV %s\n' "${STATUS:-unavailable}"
+exec sleep 86400

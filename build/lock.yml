@@ -1,0 +1,26 @@
+# Locked external inputs for Stainless Linux.
+# Edit only through a reviewed change that records new checksums in docs/decisions.md.
+schema: 1
+
+debian:
+  suite: trixie
+  # Snapshot timestamp verified to exist on snapshot.debian.org (project/trace listing).
+  snapshot: "https://snapshot.debian.org/archive/debian/20261214T204653Z"
+  architecture: amd64
+  # Keyring used to authenticate Release.gpg from the snapshot. Bootstrapped over
+  # HTTPS on first fetch; sha256 pinned here after the first verified CI build.
+  keyring:
+    url: "https://snapshot.debian.org/archive/debian/20261214T204653Z/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb"
+    sha256: null
+  packages:
+    - busybox-static
+    - runit
+    - linux-image-amd64
+
+limine:
+  version: "12.12.0"
+  tag: "v12.12.0"
+  source_url: "https://github.com/Limine-Bootloader/Limine/releases/download/v12.12.0/limine-12.12.0.tar.xz"
+  source_sha256: "5c33bcdccdf7bba02cd0be2d9621bb7db09187a0d9ed988d3babed6715ccb49d"
+  source_sig_url: "https://github.com/Limine-Bootloader/Limine/releases/download/v12.12.0/limine-12.12.0.tar.xz.sig"
+  signing_key: "05D29860D0A0668AAEFB9D691F3C021BECA23821"

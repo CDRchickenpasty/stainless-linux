@@ -1,0 +1,26 @@
+#!/bin/sh
+# Stainless Linux · Phase 0 early userspace (/init inside the initramfs).
+# Mounts pseudo-filesystems, signals early userspace readiness on the serial
+# console from inside the guest, then hands PID 1 duties to runit (runsvdir).
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+umask 022
+
+mount -t proc proc /proc 2>/dev/null || true
+mount -t sysfs sysfs /sys 2>/dev/null || true
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+mkdir -p /dev/pts /dev/shm /run /tmp
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+hostname stainless 2>/dev/null || true
+
+# Fallback for a kernel where the 8250 serial driver is a module.
+if [ -f /etc/stainless/needs-modprobe ]; then
+  modprobe -q serial8250 2>/dev/null || true
+  modprobe -q 8250 2>/dev/null || true
+fi
+
+GEN="$(cat /etc/stainless/generation 2>/dev/null || echo unknown)"
+printf 'STAINLESS_INIT_OK phase=early-userspace generation=%s\n' "$GEN" > /dev/console
+printf 'STAINLESS_CMDLINE %s\n' "$(cat /proc/cmdline)" > /dev/console
+
+exec runsvdir /etc/service

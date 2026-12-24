@@ -1,0 +1,6 @@
+# Build outputs, caches and evidence (reports/logs are uploaded as CI artifacts)
+/out/
+
+# Editor and OS noise
+*.swp
+.DS_Store
