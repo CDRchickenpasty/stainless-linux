@@ -107,14 +107,16 @@ jobs:
       - name: Failure logs
         if: failure()
         run: |
-          echo "===== guest markers"
-          grep -a "STAINLESS_" out/logs/phase1-smoke-*.serial.log 2>/dev/null | tail -n 40 || true
           for f in out/logs/phase1-smoke-*.serial.log; do
             [ -f "$f" ] || continue
-            echo "===== $f (tail)"; tail -n 40 "$f"
+            echo "===== $f (tail)"; tail -n 25 "$f"
           done || true
-          echo "===== build logs"
-          tail -n 30 out/logs/phase1.log out/logs/phase1-disk.log out/logs/desktop.log 2>/dev/null || true
+          tail -n 12 out/logs/phase1.log out/logs/phase1-disk.log 2>/dev/null || true
+      - name: Guest markers (failure diagnostics)
+        if: failure()
+        run: |
+          echo "===== guest markers and runit/init lines"
+          grep -a "STAINLESS_\|runsvdir\|runsv\|stainless-init\|Kernel panic" out/logs/phase1-smoke-*.serial.log 2>/dev/null | tail -n 40 || true
 
   phase0-boot:
     needs: unit

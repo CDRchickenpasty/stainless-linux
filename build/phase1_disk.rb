@@ -83,7 +83,7 @@ def overlay_rootfs(m, gen)
   runsvdir = %w[/usr/bin/runsvdir /usr/sbin/runsvdir /bin/runsvdir /sbin/runsvdir]
              .find { |p| File.exist?(File.join(ROOTFS, p)) }
   die "runsvdir not found in rootfs" unless runsvdir
-  install_text("/sbin/stainless-init", "#!/bin/sh\nexec #{runsvdir} /etc/service\n", 0o755)
+  install_text("/sbin/stainless-init", "#!/bin/sh\nexec #{runsvdir} /run/service\n", 0o755)
 
   %w[/stainless/config /stainless/appdata /home /tmp /run /var/log /var/tmp /var/lib/dbus].each do |d|
     run!(NAME, root_cmd("install", "-d", "-m", "0755", File.join(ROOTFS, d)))
