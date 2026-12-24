@@ -165,7 +165,11 @@ def build_initramfs(m)
     (depmap[p] || []).each { |d| visit.call(d) if depmap.key?(d) }
     order << p
   end
-  wanted = %w[squashfs erofs btrfs virtio_blk virtio_pci]
+  # Crypto algorithm modules are MODULE_SOFTDEP dependencies: libcrc32c's init
+  # calls crypto_alloc_shash("crc32c") and fails unless an algorithm module is
+  # registered first. List them first so the DFS load order puts them before
+  # libcrc32c (which erofs and btrfs depend on).
+  wanted = %w[crc32c_generic crc32c-intel squashfs erofs btrfs virtio_blk virtio_pci]
   wanted.each do |name|
     hit = depmap.keys.find { |k| File.basename(k).match?(/\A#{Regexp.escape(name)}\.ko(\.(xz|zst|gz))?\z/) }
     unless hit
