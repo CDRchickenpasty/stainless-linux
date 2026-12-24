@@ -12,7 +12,7 @@ $BB mount -t tmpfs tmpfs /dev/shm
 
 while read -r m; do
   if [ -n "$m" ]; then
-    $BB insmod "$m" >/dev/null 2>&1 || printf 'STAINLESS_MODFAIL %s\n' "$m" > /dev/console
+    $BB insmod "$m" 2>/dev/console || printf 'STAINLESS_MODFAIL %s\n' "$m" > /dev/console
   fi
 done < /etc/stainless/load-modules
 

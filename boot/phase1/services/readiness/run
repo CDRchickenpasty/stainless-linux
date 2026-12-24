@@ -81,5 +81,14 @@ SF=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
 USED=$((MT - MA))
 printf 'STAINLESS_MEM total_kb=%s available_kb=%s used_kb=%s free_kb=%s swap_total_kb=%s swap_free_kb=%s\n' \
   "$MT" "$MA" "$USED" "$MF" "$ST" "$SF"
+# Per-process RSS breakdown (used to attribute idle memory to components).
+for pf in /proc/[0-9]*/status; do
+  [ -r "$pf" ] || continue
+  c=$(cat "${pf%/status}/comm" 2>/dev/null) || continue
+  r=$(awk '/^VmRSS:/ {print $2}' "$pf" 2>/dev/null)
+  if [ -n "$r" ] && [ "$r" -ge 256 ] 2>/dev/null; then
+    printf 'STAINLESS_PROC comm=%s rss_kb=%s\n' "$c" "$r"
+  fi
+done
 printf 'generation=%s\n' "$GEN" > /run/stainless-ready
 exec sleep 86400
