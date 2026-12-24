@@ -155,14 +155,19 @@ def build_image
 
   FileUtils.rm_rf(INITRAMFS)
   FileUtils.mkdir_p(INITRAMFS)
+  # The chroot tree is root-owned (debootstrap ran as root), so both sides of
+  # the copy run via sudo; the extracted tree is then handed back to the build
+  # user so the remaining assembly steps can edit it.
+  sudo = Process.uid.zero? ? "" : "sudo "
   sh!(NAME, <<~SH)
-    tar -C #{ROOTFS.shellescape} \
+    #{sudo}tar -C #{ROOTFS.shellescape} \
       --exclude=./boot --exclude=./lib/modules \
       --exclude=./var/cache/apt --exclude=./var/lib/apt/lists --exclude=./var/cache/debconf \
       --exclude=./usr/share/doc --exclude=./usr/share/man --exclude=./usr/share/info \
       --exclude=./var/log --exclude='./tmp/*' --exclude='./run/*' \
       --exclude='./proc/*' --exclude='./sys/*' --exclude='./dev/*' \
-      -cf - . | tar -C #{INITRAMFS.shellescape} -xf -
+      -cf - . | #{sudo}tar -C #{INITRAMFS.shellescape} -xf -
+    #{sudo}chown -R "$(id -u):$(id -g)" #{INITRAMFS.shellescape}
   SH
   %w[proc sys dev dev/pts run tmp].each { |d| FileUtils.mkdir_p(File.join(INITRAMFS, d)) }
   File.chmod(0o1777, File.join(INITRAMFS, "tmp"))
