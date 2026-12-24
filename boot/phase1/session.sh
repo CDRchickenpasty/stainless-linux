@@ -9,19 +9,25 @@ export DISPLAY=:0
 export XDG_RUNTIME_DIR=/run/user/1000
 export XDG_SESSION_TYPE=x11
 umask 022
+mkdir -p "$HOME"
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
 i=0
-while [ ! -S /tmp/.X11-unix/X0 ] && [ "$i" -lt 300 ]; do
+while [ ! -S /tmp/.X11-unix/X0 ] && [ "$i" -lt 600 ]; do
   sleep 0.1
   i=$((i + 1))
 done
+if [ ! -S /tmp/.X11-unix/X0 ]; then
+  echo "stainless-session: X socket not available" >&2
+  exit 1
+fi
 
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --fork >/dev/null 2>&1 || true
-sleep 0.2
-pipewire > /run/user/1000/pipewire.log 2>&1 &
-wireplumber > /run/user/1000/wireplumber.log 2>&1 &
+sleep 0.3
+pipewire > "$XDG_RUNTIME_DIR/pipewire.log" 2>&1 &
+sleep 1
+wireplumber > "$XDG_RUNTIME_DIR/wireplumber.log" 2>&1 &
 xsetroot -name "Stainless Linux" 2>/dev/null || true
-exec dwm > /run/user/1000/dwm.log 2>&1
+exec dwm > "$XDG_RUNTIME_DIR/dwm.log" 2>&1

@@ -94,7 +94,7 @@ jobs:
         run: |
           cat out/reports/artifacts-phase1.json || true
           cat out/reports/desktop-build.json || true
-          cat out/reports/tests/phase1-*.json || true
+          grep -h '"result"\|"result_reason"\|"test_id"' out/reports/tests/phase1-*.json 2>/dev/null || true
       - name: Upload Phase 1 evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -107,7 +107,14 @@ jobs:
       - name: Failure logs
         if: failure()
         run: |
-          for f in out/logs/*.log; do echo "===== $f"; tail -n 150 "$f"; done || true
+          echo "===== guest markers"
+          grep -a "STAINLESS_" out/logs/phase1-smoke-*.serial.log 2>/dev/null | tail -n 40 || true
+          for f in out/logs/phase1-smoke-*.serial.log; do
+            [ -f "$f" ] || continue
+            echo "===== $f (tail)"; tail -n 40 "$f"
+          done || true
+          echo "===== build logs"
+          tail -n 30 out/logs/phase1.log out/logs/phase1-disk.log out/logs/desktop.log 2>/dev/null || true
 
   phase0-boot:
     needs: unit

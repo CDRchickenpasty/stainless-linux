@@ -43,6 +43,10 @@ $BB mount -t tmpfs tmpfs /newroot/var/log
 $BB mount -t tmpfs tmpfs /newroot/var/tmp
 $BB mount -t tmpfs tmpfs /newroot/var/lib/dbus
 printf '0123456789abcdef0123456789abcdef\n' > /newroot/var/lib/dbus/machine-id
+# Per-user runtime directory for the stainless session (uid/gid 1000).
+$BB mkdir -p /newroot/run/user/1000
+$BB chown 1000:1000 /newroot/run/user/1000
+$BB chmod 700 /newroot/run/user/1000
 
 if ! $BB mount -t btrfs -o noatime,subvol=@config "$DATADEV" /newroot/stainless/config; then
   printf 'STAINLESS_DATA_FAIL subvol=@config dev=%s\n' "$DATADEV" > /dev/console

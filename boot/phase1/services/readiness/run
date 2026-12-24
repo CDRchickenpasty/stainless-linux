@@ -12,7 +12,7 @@ running() {
 }
 
 i=0
-while [ "$i" -lt 1200 ]; do
+while [ "$i" -lt 300 ]; do
   if [ -S /tmp/.X11-unix/X0 ] && xprop -root _NET_SUPPORTING_WM_CHECK >/dev/null 2>&1 \
      && running Xorg && running dwm && running pipewire && running wireplumber; then
     break
@@ -22,11 +22,23 @@ while [ "$i" -lt 1200 ]; do
 done
 
 i=0
-while [ "$i" -lt 600 ]; do
+while [ "$i" -lt 150 ]; do
   if ip -o -4 addr show scope global 2>/dev/null | grep -q inet; then break; fi
   sleep 0.2
   i=$((i + 1))
 done
+
+if ! running dwm || ! running pipewire || ! running wireplumber || ! running Xorg; then
+  printf 'STAINLESS_READY_DIAG procs: Xorg=%s dwm=%s pipewire=%s wireplumber=%s\n' \
+    "$(running Xorg && echo up || echo down)" "$(running dwm && echo up || echo down)" \
+    "$(running pipewire && echo up || echo down)" "$(running wireplumber && echo up || echo down)"
+  for f in /run/user/1000/dwm.log /run/user/1000/pipewire.log /run/user/1000/wireplumber.log /tmp/Xorg.0.log; do
+    if [ -f "$f" ]; then
+      printf 'STAINLESS_READY_DIAG log %s:\n' "$f"
+      tail -n 8 "$f"
+    fi
+  done
+fi
 
 GEN=$(cat /etc/stainless/generation 2>/dev/null || echo unknown)
 ROOTDEV=
