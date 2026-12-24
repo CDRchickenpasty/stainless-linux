@@ -67,6 +67,7 @@ def overlay_rootfs(m, gen)
     "boot/phase1/session.sh" => ["usr/local/bin/stainless-session", 0o755],
     "boot/phase1/stainless-run" => ["usr/local/bin/stainless-run", 0o755],
     "boot/phase1/selftest.sh" => ["usr/local/bin/stainless-selftest", 0o755],
+    "boot/phase1/udhcpc.script" => ["etc/stainless/udhcpc.script", 0o755],
     "boot/phase1/xorg.conf" => ["etc/stainless/xorg.conf", 0o644]
   }
   scripts.each do |src, (dest, mode)|

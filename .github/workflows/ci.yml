@@ -115,8 +115,8 @@ jobs:
       - name: Guest markers (failure diagnostics)
         if: failure()
         run: |
-          echo "===== guest markers and runit/init lines"
-          grep -a "STAINLESS_\|runsvdir\|runsv\|stainless-init\|Kernel panic" out/logs/phase1-smoke-*.serial.log 2>/dev/null | tail -n 40 || true
+          echo "===== module / storage / memory diagnostics"
+          grep -a -i "insmod\|MODFAIL\|unknown symbol\|disagrees\|vermagic\|DATA_FAIL\|ROOT_FAIL\|STAINLESS_MEM\|STAINLESS_STORAGE\|STAINLESS_SESSION_READY\|TESTS_DONE\|STAINLESS_TEST .*FAIL" out/logs/phase1-smoke-*.serial.log 2>/dev/null | head -n 60 || true
 
   phase0-boot:
     needs: unit

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Stainless Linux · udhcpc hook (BusyBox DHCP client).
+# Called with $1 = deconfig | bound | renew; uses environment variables
+# interface, ip, mask, router, dns.
+case "$1" in
+  deconfig)
+    ip addr flush dev "$interface" 2>/dev/null
+    ip link set "$interface" up 2>/dev/null
+    ;;
+  bound|renew)
+    if [ -n "$ip" ] && [ -n "$mask" ]; then
+      ip addr replace "$ip/$mask" dev "$interface" 2>/dev/null
+    fi
+    if [ -n "$router" ]; then
+      ip route replace default via "${router%% *}" dev "$interface" 2>/dev/null
+    fi
+    if [ -n "$dns" ]; then
+      : > /run/resolv.conf
+      for s in $dns; do printf 'nameserver %s\n' "$s" >> /run/resolv.conf; done
+    fi
+    ;;
+esac
