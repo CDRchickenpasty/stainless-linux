@@ -275,6 +275,26 @@ def build_data_image(m)
     "uid" => uid, "gid" => gid }
 end
 
+def size_breakdown
+  pkgs = []
+  out, st = capture(*root_cmd("chroot", ROOTFS, "dpkg-query", "-W", "-f=${Installed-Size} ${Package}\\n"))
+  if st&.zero? && out
+    out.lines.each do |l|
+      kb, name = l.strip.split(" ", 2)
+      pkgs << { "package" => name, "installed_kb" => kb.to_i } if kb && kb.match?(/\A\d+\z/) && name
+    end
+    pkgs.sort_by! { |p| -p["installed_kb"] }
+  end
+  dirs = {}
+  %w[usr/lib/x86_64-linux-gnu usr/lib/firefox-esr usr/lib/xorg usr/share lib/modules usr/bin usr/lib].each do |d|
+    path = File.join(ROOTFS, d)
+    next unless File.directory?(path)
+    o, = capture(*root_cmd("du", "-sb", path))
+    dirs["/#{d}"] = o.to_s.split(/\s+/).first.to_i
+  end
+  { "top_packages" => pkgs.first(20), "dirs_bytes" => dirs }
+end
+
 def assemble_disk(root_info, initramfs_info, esp_info, data_info, m)
   root_bytes = root_info.fetch("bytes")
   root_sectors = (root_bytes + 511) / 512
@@ -315,7 +335,8 @@ def assemble_disk(root_info, initramfs_info, esp_info, data_info, m)
                   "sha256" => data_info["sha256"], "subvolumes" => data_info["subvolumes"] }
     },
     "initramfs" => initramfs_info,
-    "kernel_release" => m.fetch("kernel_release")
+    "kernel_release" => m.fetch("kernel_release"),
+    "size_breakdown" => size_breakdown
   }
   FileUtils.mkdir_p(File.dirname(REPORT))
   File.write(REPORT, JSON.pretty_generate(artifacts) + "\n")

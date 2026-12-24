@@ -28,7 +28,7 @@ BASE_PACKAGES = %w[busybox-static runit linux-image-amd64].freeze
 DESKTOP_PACKAGES = %w[
   xserver-xorg-core xserver-xorg-video-dummy x11-utils x11-xserver-utils xdotool
   libx11-6 libxft2 libxinerama1 libxrender1 libfontconfig1 libfreetype6 fonts-dejavu-core
-  fish pipewire wireplumber dbus iproute2 dhcpcd-base firefox-esr btrfs-progs
+  fish pipewire wireplumber dbus iproute2 firefox-esr btrfs-progs
 ].freeze
 PHASE1_PACKAGES = (BASE_PACKAGES + DESKTOP_PACKAGES).freeze
 

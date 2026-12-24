@@ -81,6 +81,8 @@ SF=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
 USED=$((MT - MA))
 printf 'STAINLESS_MEM total_kb=%s available_kb=%s used_kb=%s free_kb=%s swap_total_kb=%s swap_free_kb=%s\n' \
   "$MT" "$MA" "$USED" "$MF" "$ST" "$SF"
+UP=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo unknown)
+printf 'STAINLESS_BOOTTIME uptime_s=%s generation=%s\n' "$UP" "$GEN"
 # Per-process RSS breakdown (used to attribute idle memory to components).
 for pf in /proc/[0-9]*/status; do
   [ -r "$pf" ] || continue
@@ -91,4 +93,4 @@ for pf in /proc/[0-9]*/status; do
   fi
 done
 printf 'generation=%s\n' "$GEN" > /run/stainless-ready
-exec sleep 86400
+exec /bin/busybox sleep 86400

@@ -162,4 +162,4 @@ else
 fi
 
 log "STAINLESS_TESTS_DONE pass=$PASS fail=$FAIL"
-exec sleep 86400
+exec /bin/busybox sleep 86400

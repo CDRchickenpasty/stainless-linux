@@ -4,7 +4,4 @@ export PATH
 modprobe virtio_net 2>/dev/null || true
 sleep 1
 ip link set eth0 up 2>/dev/null || true
-if /bin/busybox udhcpc --help >/dev/null 2>&1; then
-  exec /bin/busybox udhcpc -f -i eth0 -s /etc/stainless/udhcpc.script -p /run/udhcpc.pid
-fi
-exec dhcpcd -B -t 30 eth0
+exec /bin/busybox udhcpc -f -i eth0 -s /etc/stainless/udhcpc.script -p /run/udhcpc.pid
