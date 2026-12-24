@@ -25,3 +25,9 @@ limine:
   source_sha256: "5c33bcdccdf7bba02cd0be2d9621bb7db09187a0d9ed988d3babed6715ccb49d"
   source_sig_url: "https://github.com/Limine-Bootloader/Limine/releases/download/v12.12.0/limine-12.12.0.tar.xz.sig"
   signing_key: "05D29860D0A0668AAEFB9D691F3C021BECA23821"
+
+dwm:
+  version: "6.8"
+  url: "https://dl.suckless.org/dwm/dwm-6.8.tar.gz"
+  # From https://dl.suckless.org/dwm/sha256sums.txt (SHA256 (dwm-6.8.tar.gz)).
+  sha256: "bcf540589ad174d4073f4efa658828411e2f5ba63196cfaf6b71363700f590b7"

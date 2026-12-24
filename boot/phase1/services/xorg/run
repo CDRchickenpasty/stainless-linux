@@ -1,0 +1,6 @@
+#!/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+mkdir -p /tmp/.X11-unix
+chmod 1777 /tmp/.X11-unix
+exec /usr/lib/xorg/Xorg :0 -config /etc/stainless/xorg.conf -nolisten tcp -ac -noreset -logfile /tmp/Xorg.0.log

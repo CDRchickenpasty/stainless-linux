@@ -26,7 +26,7 @@ PAYLOAD = File.join(BASE, "payload")
 
 BASE_PACKAGES = %w[busybox-static runit linux-image-amd64].freeze
 DESKTOP_PACKAGES = %w[
-  xserver-xorg-core xserver-xorg-video-dummy x11-utils xdotool
+  xserver-xorg-core xserver-xorg-video-dummy x11-utils x11-xserver-utils xdotool
   libx11-6 libxft2 libxinerama1 libxrender1 libfontconfig1 libfreetype6 fonts-dejavu-core
   fish pipewire wireplumber dbus iproute2 dhcpcd-base firefox-esr btrfs-progs
 ].freeze
@@ -298,7 +298,18 @@ def run_bench
   File.write(path, JSON.pretty_generate(report) + "\n")
   ok = variants.select { |v| v["status"] == "ok" }
   best = ok.min_by { |v| v["bytes"] }
-  log(NAME, "compression report: #{path} (#{ok.size}/#{variants.size} variants built; smallest=#{best && best['id']} #{best && best['bytes']} bytes)")
+  lines = [format("%-20s %12s %8s %9s %6s %8s", "variant", "bytes", "ratio", "build_s", "mnt", "read_s")]
+  ok.sort_by { |v| v["bytes"] }.each do |v|
+    r = v["read"] || {}
+    lines << format("%-20s %12d %8.4f %9.2f %6s %8s", v["id"], v["bytes"], v["ratio_vs_raw"],
+                    v["build_seconds"], r["mounted"] ? "yes" : "no", r["seconds"].inspect)
+  end
+  variants.reject { |v| v["status"] == "ok" }.each do |v|
+    lines << format("%-20s UNSUPPORTED exit=%s", v["id"], v["exit_status"].inspect)
+  end
+  summary = lines.join("\n") + "\n"
+  File.write(File.join(OUT, "reports", "phase1-compression.txt"), summary)
+  log(NAME, "compression report: #{path} (#{ok.size}/#{variants.size} variants built; smallest=#{best && best['id']} #{best && best['bytes']} bytes)\n#{summary}")
 end
 
 case ARGV[0]

@@ -1,0 +1,73 @@
+#!/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+# Phase 1 readiness certificate: waits for the graphical session, audio and
+# network, then reports guest-derived storage, session and memory facts.
+running() {
+  for f in /proc/[0-9]*/comm; do
+    c=$(cat "$f" 2>/dev/null) || continue
+    [ "$c" = "$1" ] && return 0
+  done
+  return 1
+}
+
+i=0
+while [ "$i" -lt 1200 ]; do
+  if [ -S /tmp/.X11-unix/X0 ] && xprop -root _NET_SUPPORTING_WM_CHECK >/dev/null 2>&1 \
+     && running Xorg && running dwm && running pipewire && running wireplumber; then
+    break
+  fi
+  sleep 0.2
+  i=$((i + 1))
+done
+
+i=0
+while [ "$i" -lt 600 ]; do
+  if ip -o -4 addr show scope global 2>/dev/null | grep -q inet; then break; fi
+  sleep 0.2
+  i=$((i + 1))
+done
+
+GEN=$(cat /etc/stainless/generation 2>/dev/null || echo unknown)
+ROOTDEV=
+ROOTFST=
+ROOTRO=0
+DATAFST=
+SUBS=
+while read -r dev mp fst opts rest; do
+  case "$mp" in
+    "/") ROOTDEV="$dev"; ROOTFST="$fst"; case ",$opts," in *,ro,*) ROOTRO=1 ;; esac ;;
+    "/stainless/config") DATAFST="$fst"; SUBS="$SUBS,@config" ;;
+    "/stainless/appdata") SUBS="$SUBS,@appdata" ;;
+    "/home") SUBS="$SUBS,@home" ;;
+  esac
+done < /proc/mounts
+SUBS=${SUBS#,}
+printf 'STAINLESS_STORAGE generation=%s root_dev=%s root_fstype=%s root_ro=%s data_fstype=%s subvols=%s\n' \
+  "$GEN" "$ROOTDEV" "$ROOTFST" "$ROOTRO" "${DATAFST:-none}" "${SUBS:-none}"
+
+WM_NAME=
+wid=$(xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | awk '{print $NF}')
+if [ -n "$wid" ]; then
+  WM_NAME=$(xprop -id "$wid" _NET_WM_NAME 2>/dev/null | sed 's/.*= "//; s/"$//')
+fi
+[ -z "$WM_NAME" ] && running dwm && WM_NAME=dwm
+AUDIO=none
+if running pipewire && running wireplumber; then AUDIO=pipewire; fi
+NET=down
+if ip -o -4 addr show scope global 2>/dev/null | grep -q inet; then NET=ipv4; fi
+FISH=missing
+if command -v fish >/dev/null 2>&1; then FISH=fish; fi
+printf 'STAINLESS_SESSION_READY display=:0 wm=%s shell=%s audio=%s network=%s generation=%s\n' \
+  "${WM_NAME:-unknown}" "$FISH" "$AUDIO" "$NET" "$GEN"
+
+MT=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+MA=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+MF=$(awk '/^MemFree:/ {print $2}' /proc/meminfo)
+ST=$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo)
+SF=$(awk '/^SwapFree:/ {print $2}' /proc/meminfo)
+USED=$((MT - MA))
+printf 'STAINLESS_MEM total_kb=%s available_kb=%s used_kb=%s free_kb=%s swap_total_kb=%s swap_free_kb=%s\n' \
+  "$MT" "$MA" "$USED" "$MF" "$ST" "$SF"
+printf 'generation=%s\n' "$GEN" > /run/stainless-ready
+exec sleep 86400

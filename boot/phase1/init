@@ -1,0 +1,58 @@
+#!/bin/busybox sh
+# Stainless Linux · Phase 1 initramfs (/init).
+# Loads the embedded module closure, mounts the read-only compressed root
+# and the Btrfs data subvolumes, then hands PID 1 to runit in the new root.
+BB=/bin/busybox
+$BB mount -t proc proc /proc
+$BB mount -t sysfs sysfs /sys
+$BB mount -t devtmpfs devtmpfs /dev
+$BB mkdir -p /dev/pts /dev/shm /newroot
+$BB mount -t devpts devpts /dev/pts 2>/dev/null
+$BB mount -t tmpfs tmpfs /dev/shm
+
+while read -r m; do
+  [ -n "$m" ] && $BB insmod "$m" 2>/dev/null
+done < /etc/stainless/load-modules
+
+ROOTDEV=/dev/vda3
+DATADEV=/dev/vda4
+FSTYPE=squashfs
+GEN=unknown
+MODE=normal
+for a in $($BB cat /proc/cmdline); do
+  case "$a" in
+    stainless.root=*) ROOTDEV=${a#*=} ;;
+    stainless.data=*) DATADEV=${a#*=} ;;
+    stainless.rootfstype=*) FSTYPE=${a#*=} ;;
+    stainless.generation=*) GEN=${a#*=} ;;
+    stainless.mode=*) MODE=${a#*=} ;;
+  esac
+done
+
+if ! $BB mount -t "$FSTYPE" -o ro "$ROOTDEV" /newroot; then
+  printf 'STAINLESS_ROOT_FAIL fstype=%s dev=%s generation=%s\n' "$FSTYPE" "$ROOTDEV" "$GEN" > /dev/console
+  exec $BB sh
+fi
+printf 'STAINLESS_ROOT_MOUNTED fstype=%s dev=%s generation=%s ro=1 mode=%s\n' "$FSTYPE" "$ROOTDEV" "$GEN" "$MODE" > /dev/console
+
+$BB mount -t tmpfs -o mode=1777 tmpfs /newroot/tmp
+$BB mount -t tmpfs -o mode=0755 tmpfs /newroot/run
+$BB mount -t tmpfs tmpfs /newroot/var/log
+$BB mount -t tmpfs tmpfs /newroot/var/tmp
+$BB mount -t tmpfs tmpfs /newroot/var/lib/dbus
+printf '0123456789abcdef0123456789abcdef\n' > /newroot/var/lib/dbus/machine-id
+
+if ! $BB mount -t btrfs -o noatime,subvol=@config "$DATADEV" /newroot/stainless/config; then
+  printf 'STAINLESS_DATA_FAIL subvol=@config dev=%s\n' "$DATADEV" > /dev/console
+fi
+if ! $BB mount -t btrfs -o noatime,subvol=@appdata "$DATADEV" /newroot/stainless/appdata; then
+  printf 'STAINLESS_DATA_FAIL subvol=@appdata dev=%s\n' "$DATADEV" > /dev/console
+fi
+if ! $BB mount -t btrfs -o noatime,subvol=@home "$DATADEV" /newroot/home; then
+  printf 'STAINLESS_DATA_FAIL subvol=@home dev=%s\n' "$DATADEV" > /dev/console
+fi
+
+$BB mount --move /proc /newroot/proc
+$BB mount --move /sys /newroot/sys
+$BB mount --move /dev /newroot/dev
+exec $BB switch_root /newroot /sbin/stainless-init

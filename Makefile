@@ -8,7 +8,8 @@ ISO := $(OUT)/images/stainless-phase0.iso
 
 .PHONY: help doctor fetch rootfs kernel image iso usb test smoke-bios smoke-uefi \
         negative-test recovery-test bench verify release clean \
-        phase1-rootfs phase1-bench
+        phase1-rootfs phase1-bench desktop phase1-disk \
+        phase1-smoke-bios phase1-smoke-uefi phase1-persist phase1-negative
 
 help:
 	@echo "Stainless Linux build targets"
@@ -26,6 +27,11 @@ help:
 	@echo "Phase 1 (storage foundation)"
 	@echo "  make phase1-rootfs  Debian trixie rootfs with the Phase 1 desktop package set"
 	@echo "  make phase1-bench   SquashFS vs EROFS codec/level/block-size comparison"
+	@echo "  make desktop        Build dwm fork, Pelican and Narwhal into out/stage/desktop"
+	@echo "  make phase1-disk    Build the GPT disk (ESP + read-only root + Btrfs data)"
+	@echo "  make phase1-smoke-bios / phase1-smoke-uefi   QEMU disk boot + in-guest tests"
+	@echo "  make phase1-persist Two-boot persistence test (config token survives reboot)"
+	@echo "  make phase1-negative Corrupted root/truncated disk rejection test"
 	@echo ""
 	@echo "Not implemented yet (fail explicitly): kernel usb recovery-test bench release"
 
@@ -79,6 +85,33 @@ phase1-rootfs:
 
 phase1-bench: phase1-rootfs
 	@$(RUBY) build/phase1.rb bench
+
+desktop:
+	@$(RUBY) build/desktop.rb
+
+phase1-disk: phase1-rootfs desktop fetch
+	@$(RUBY) build/phase1_disk.rb disk
+
+SMOKE_TIMEOUT_P1 ?= 480
+P1_DISK := $(OUT)/images/stainless-phase1-disk.img
+
+phase1-smoke-bios: phase1-disk
+	@$(RUBY) tests/images/qemu_disk_smoke.rb --firmware bios --disk "$(P1_DISK)" --out "$(OUT)" \
+	  --timeout "$(SMOKE_TIMEOUT_P1)" --boots 1 \
+	  --report "$(OUT)/reports/tests/phase1-smoke-bios.json"
+
+phase1-smoke-uefi: phase1-disk
+	@$(RUBY) tests/images/qemu_disk_smoke.rb --firmware uefi --disk "$(P1_DISK)" --out "$(OUT)" \
+	  --timeout "$(SMOKE_TIMEOUT_P1)" --boots 1 \
+	  --report "$(OUT)/reports/tests/phase1-smoke-uefi.json"
+
+phase1-persist: phase1-disk
+	@$(RUBY) tests/images/qemu_disk_smoke.rb --firmware bios --disk "$(P1_DISK)" --out "$(OUT)" \
+	  --timeout "$(SMOKE_TIMEOUT_P1)" --boots 2 \
+	  --report "$(OUT)/reports/tests/phase1-persist.json"
+
+phase1-negative: phase1-disk
+	@$(RUBY) tests/images/phase1_negative.rb --out "$(OUT)" --disk "$(P1_DISK)"
 
 release:
 	@echo "FAIL: 'release' is not implemented; no signed artifacts or release decision exist."; exit 2

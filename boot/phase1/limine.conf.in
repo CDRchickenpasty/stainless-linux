@@ -1,0 +1,22 @@
+# Stainless Linux · Limine configuration for the Phase 1 disk image.
+# Generated from boot/phase1/limine.conf.in at build time.
+
+timeout: 1
+default_entry: 1
+serial: yes
+serial_baudrate: 115200
+quiet: no
+graphics: no
+interface_help_hidden: yes
+
+/Stainless Linux %GENERATION%
+    protocol: linux
+    path: boot():/boot/kernel/vmlinuz
+    cmdline: console=ttyS0,115200 loglevel=7 panic=5 rdinit=/init stainless.generation=%GENERATION% stainless.rootfstype=%ROOTFSTYPE% stainless.root=/dev/vda3 stainless.data=/dev/vda4
+    module_path: boot():/boot/kernel/initramfs.cpio.gz
+
+/Stainless Linux rescue console %GENERATION%
+    protocol: linux
+    path: boot():/boot/kernel/vmlinuz
+    cmdline: console=ttyS0,115200 loglevel=7 panic=5 rdinit=/init stainless.mode=rescue stainless.generation=%GENERATION% stainless.rootfstype=%ROOTFSTYPE% stainless.root=/dev/vda3 stainless.data=/dev/vda4
+    module_path: boot():/boot/kernel/initramfs.cpio.gz
