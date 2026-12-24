@@ -128,11 +128,23 @@ module Stainless
         return if body.empty? || body.start_with?("#")
 
         scope = scopes.last
+        closing = (body == "end")
+        if closing && scope == :doc
+          err(ln, "unexpected `end`", "syntax")
+        end
         expected =
-          case scope
-          when :doc then 0
-          when :top then 2
-          when :desktop then 4
+          if closing
+            # `end` aligns with the line that opened its block.
+            case scope
+            when :top then 0
+            when :desktop then 2
+            end
+          else
+            case scope
+            when :doc then 0
+            when :top then 2
+            when :desktop then 4
+            end
           end
         if indent != expected
           err(ln, "indentation must be #{expected} spaces here (found #{indent})", "indentation")
