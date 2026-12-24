@@ -167,7 +167,10 @@ def build_initramfs(m)
   wanted = %w[squashfs erofs btrfs virtio_blk virtio_pci]
   wanted.each do |name|
     hit = depmap.keys.find { |k| File.basename(k).match?(/\A#{Regexp.escape(name)}\.ko(\.(xz|zst|gz))?\z/) }
-    die "module #{name} not found in modules.dep" unless hit
+    unless hit
+      log(NAME, "module #{name}: not a loadable module (built-in or absent); skipping")
+      next
+    end
     visit.call(hit)
   end
 
