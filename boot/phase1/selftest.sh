@@ -256,7 +256,8 @@ if [ -x "$STORE" ] && command -v dpkg-deb >/dev/null 2>&1; then
   FIX=/tmp/stainless-store-fixtures
   rm -rf "$SROOT" "$FIX"
   mkdir -p "$FIX"
-  scmd() { STAINLESS_STORE_ROOT="$SROOT" "$STORE" "$@"; }
+  export STAINLESS_STORE_ROOT="$SROOT"
+  scmd() { "$STORE" "$@"; }
   make_fixture_deb() {
     name=$1
     version=$2
@@ -385,6 +386,7 @@ EOF
     bad boxes_updates_default_switch "update mode/switch behavior failed"
   fi
   rm -rf "$SROOT" "$FIX"
+  unset STAINLESS_STORE_ROOT
 else
   bad boxes_apt_install "store CLI or dpkg-deb missing"
   bad boxes_separate "store CLI or dpkg-deb missing"
