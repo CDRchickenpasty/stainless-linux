@@ -3,7 +3,10 @@
 # box/shared roots; dependency resolution is done by the store CLI.
 
 parse_depends_field() {
-  printf '%s\n' "$1" | tr '\n' ' ' | tr ',' '\n' | while IFS= read -r clause; do
+  {
+    printf '%s' "$1" | tr '\n' ' ' | tr ',' '\n'
+    printf '\n'
+  } | while IFS= read -r clause; do
     alt=${clause%%|*}
     name=$(printf '%s' "$alt" | sed 's/([^)]*)//g; s/\[[^]]*\]//g; s/[[:space:]]//g; s/:.*$//')
     case "$name" in
