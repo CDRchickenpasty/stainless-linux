@@ -26,6 +26,8 @@ core recovery independent.
 > **TCG emulator** results on GitHub ubuntu-24.04 runners; **no physical hardware has been
 > tested**. The current docs-only HEAD is tracked in [docs/progress.md](docs/progress.md).
 
+<p align="center"><a href="https://cdrchickenpasty.github.io/stainless-linux/"><b>Project website &rarr;</b></a> &middot; source in <code>docs/</code></p>
+
 ---
 
 ## Status at a glance

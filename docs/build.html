@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Build &amp; verify &middot; Stainless Linux</title>
+  <meta name="description" content="Build Stainless Linux from pinned inputs: host tools, make targets, pinned Debian snapshot, Limine, dwm, CI workflow and evidence outputs.">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="wrap masthead-inner">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg" alt="" width="40" height="40">
+      <span class="brand-text">
+        <strong>Stainless Linux</strong>
+        <small>Independent x86-64 Linux desktop</small>
+      </span>
+    </a>
+    <div class="masthead-right">
+      <span class="status-pill">Phase 1 verified &middot; 85f0847</span>
+      <a class="gh-link" href="https://github.com/CDRchickenpasty/stainless-linux">Source on GitHub &nearr;</a>
+    </div>
+  </div>
+  <nav class="wrap primary-nav" aria-label="Primary">
+    <a href="./">Home</a><span aria-hidden="true">::</span>
+    <a href="architecture.html">Architecture</a><span aria-hidden="true">::</span>
+    <a href="verification.html">Verification</a><span aria-hidden="true">::</span>
+    <a href="build.html" aria-current="page">Build</a><span aria-hidden="true">::</span>
+    <a href="roadmap.html">Roadmap</a><span aria-hidden="true">::</span>
+    <a href="docs.html">Documentation</a>
+  </nav>
+</header>
+
+<main id="main">
+
+  <div class="page-head">
+    <div class="wrap">
+      <p class="breadcrumb"><a href="./">Home</a> / Build</p>
+      <p class="eyebrow">Build &amp; verify &middot; Make orchestration</p>
+      <h1>From pinned inputs to a booted disk.</h1>
+      <p class="lede">The whole image is built by this repository's Ruby builders behind a Makefile. Every target either does real work or fails loudly; nothing unimplemented is a silent no-op. The same targets run in CI on a clean Ubuntu 24.04 runner.</p>
+    </div>
+  </div>
+
+  <div class="wrap doc-grid">
+    <div>
+
+      <section class="section" id="tools" style="padding-top:34px">
+        <div class="section-head">
+          <h2>Host tools</h2>
+          <span class="section-index">01 / prerequisites</span>
+        </div>
+        <p>Tested environment: Ubuntu 24.04 (GitHub-hosted runner), x86-64 host with loop devices available for Btrfs image preparation.</p>
+        <div class="table-wrap">
+          <table>
+            <caption>Packages used by the build and QEMU harnesses</caption>
+            <thead><tr><th>Purpose</th><th>Packages</th></tr></thead>
+            <tbody>
+              <tr><td>Build tooling</td><td><code>ruby-full</code>, <code>make</code>, <code>gcc</code>, <code>dpkg-dev</code>, <code>debootstrap</code>, <code>gpg</code>, <code>ca-certificates</code>, <code>curl</code></td></tr>
+              <tr><td>Image tools</td><td><code>squashfs-tools</code>, <code>erofs-utils</code>, <code>zstd</code>, <code>xz-utils</code>, <code>btrfs-progs</code>, <code>mtools</code>, <code>gdisk</code>, <code>dosfstools</code>, <code>cpio</code>, <code>gzip</code>, <code>tar</code>, <code>xorriso</code></td></tr>
+              <tr><td>Desktop build</td><td><code>libx11-dev</code>, <code>libxft-dev</code>, <code>libxinerama-dev</code>, <code>libfontconfig1-dev</code>, <code>libfreetype-dev</code></td></tr>
+              <tr><td>Bootloader build</td><td><code>clang</code>, <code>lld</code>, <code>llvm</code>, <code>nasm</code>, <code>mtools</code></td></tr>
+              <tr><td>QEMU tests</td><td><code>qemu-system-x86</code>, <code>ovmf</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Quick start</h2>
+          <span class="section-index">02 / commands</span>
+        </div>
+        <pre class="codeblock"><code>make help                 # list all targets; unimplemented targets fail explicitly
+make test                 # 17 unit tests (recipe parser + ledger audit)
+make fetch                # pinned Limine v12.12.0 (sha256 + GPG, built from source)
+make phase1-rootfs        # Debian trixie snapshot rootfs + desktop package set
+make desktop              # dwm 6.8 fork + Pelican + Narwhal + glxprobe
+make phase1-disk          # ESP + SquashFS root (412 MiB) + Btrfs data + GPT image
+make phase1-budget        # root image vs partition headroom assertion (T-P1-09)
+make phase1-smoke-bios    # QEMU SeaBIOS disk boot + 12 in-guest tests
+make phase1-smoke-uefi    # QEMU OVMF 4M disk boot + 12 in-guest tests
+make phase1-persist       # two-boot persistence test (config token verify)
+make phase1-negative      # corrupted root superblock + truncated disk rejected
+make phase1-bench         # SquashFS/EROFS codec matrix (cold 150-file sample method)
+make verify               # Phase 0 ISO path: BIOS + UEFI + negative harness tests</code></pre>
+        <div class="notice">
+          <p>A Phase 2 recovery target (<code>make recovery-test</code>) exists in the merged-but-unverified Phase 2 commit <code>c34061f</code>. It is not part of the verified <code>85f0847</code> baseline; implementation still fails explicitly for <code>kernel</code>, <code>usb</code>, <code>bench</code> and <code>release</code>.</p>
+        </div>
+      </section>
+
+      <section class="section" id="pins">
+        <div class="section-head">
+          <h2>Pinned inputs</h2>
+          <span class="section-index">03 / reproducibility</span>
+        </div>
+        <p>Inputs are verified before use; a digest mismatch aborts the build.</p>
+        <div class="table-wrap">
+          <table>
+            <caption>Pins recorded in build/lock.yml and docs/decisions.md</caption>
+            <thead><tr><th>Input</th><th>Pin / verification</th></tr></thead>
+            <tbody>
+              <tr><td>Debian trixie snapshot</td><td><code>https://snapshot.debian.org/archive/debian/20261214T204653Z</code> &mdash; debootstrap verifies <code>Release.gpg</code> with <code>debian-archive-keyring_2025.1_all.deb</code> (sha256 <code>9ea7778e&hellip;7fac</code> pinned in <code>build/lock.yml</code>)</td></tr>
+              <tr><td>Limine bootloader</td><td>v12.12.0 source tarball sha256 <code>5c33bcdccdf7bba02cd0be2d9621bb7db09187a0d9ed988d3babed6715ccb49d</code>; detached GPG signature verified with key <code>05D29860D0A0668AAEFB9D691F3C021BECA23821</code> when reachable; built with clang/lld</td></tr>
+              <tr><td>dwm</td><td>6.8 tarball from <code>dl.suckless.org</code>, sha256 <code>bcf540589ad174d4073f4efa658828411e2f5ba63196cfaf6b71363700f590b7</code></td></tr>
+              <tr><td>Kernel</td><td>Debian trixie <code>linux-image-amd64</code> resolved from the pinned snapshot: <code>6.12.117+deb13-amd64</code> (LTS 6.12)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Build pipeline</h2>
+          <span class="section-index">04 / steps</span>
+        </div>
+        <ol class="steps">
+          <li class="step">
+            <h3><code>make fetch</code></h3>
+            <p>Downloads the Limine source tarball, verifies sha256 and GPG, builds it with clang/lld and installs BIOS + UEFI artifacts into <code>out/stage/limine</code>.</p>
+          </li>
+          <li class="step">
+            <h3><code>make phase1-rootfs</code></h3>
+            <p>Debootstraps Debian trixie amd64 minbase from the pinned snapshot with Release.gpg verification, installs the Phase 1 package set with <code>--no-install-recommends</code>, creates the <code>stainless</code> user (uid 1000), builds and installs a tiny systemd probe package, and records package sizes and reverse dependencies in <code>out/reports/</code>.</p>
+          </li>
+          <li class="step">
+            <h3><code>make desktop</code></h3>
+            <p>Builds upstream dwm 6.8 with the Stainless <code>config.h</code>, then compiles Pelican, Narwhal and <code>glxprobe</code> with gcc, strips them and writes <code>out/reports/desktop-build.json</code> with sizes and sha256 digests.</p>
+          </li>
+          <li class="step">
+            <h3><code>make phase1-disk</code></h3>
+            <p>Overlays binaries and runit services onto the rootfs, builds the SquashFS root (zstd-15), generates the minimal BusyBox initramfs (module closure including the crc32c soft-dependency), creates the FAT32 ESP, Btrfs data image with <code>@config</code>/<code>@appdata</code>/<code>@home</code>, assembles the GPT disk, runs <code>limine bios-install</code>, and writes <code>out/reports/artifacts-phase1.json</code>.</p>
+          </li>
+          <li class="step">
+            <h3><code>make phase1-budget</code></h3>
+            <p>Asserts the root image fits the 412 MiB partition with at least 24 MiB headroom, the partition is exactly 412 MiB and the virtual disk stays at or under 1 GiB. Writes <code>out/reports/tests/phase1-budget.json</code>.</p>
+          </li>
+          <li class="step">
+            <h3>QEMU verification</h3>
+            <p><code>phase1-smoke-bios</code>, <code>phase1-smoke-uefi</code>, <code>phase1-persist</code> and <code>phase1-negative</code> boot the disk with <code>qemu-system-x86_64</code> (TCG, SeaBIOS or OVMF 4M with fresh NVRAM) and require the guest markers and tests described on the <a href="verification.html">verification page</a>.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section" id="ci">
+        <div class="section-head">
+          <h2>CI workflow</h2>
+          <span class="section-index">05 / automation</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption>Jobs in .github/workflows/ci.yml (ubuntu-24.04)</caption>
+            <thead><tr><th>Job</th><th>Runs</th><th>Artifacts</th></tr></thead>
+            <tbody>
+              <tr><td><code>unit</code></td><td><code>make test</code> (17 tests)</td><td><code>unit.json</code></td></tr>
+              <tr><td><code>phase1-storage</code></td><td>rootfs + <code>make phase1-bench</code></td><td>compression report and method summary</td></tr>
+              <tr><td><code>phase1-desktop</code></td><td>fetch, rootfs, desktop, disk, budget, BIOS/UEFI smokes, persistence, negative rejection</td><td>full reports and serial logs</td></tr>
+              <tr><td><code>phase0-boot</code></td><td>Phase 0 hybrid ISO build and smoke regression</td><td>Phase 0 reports, logs, ISO</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The verified baseline is commit <code>85f0847</code>, CI run 51691832682. The repository rule is that the verified revision is the last commit with a green CI run; HEAD may be ahead only when docs-only.</p>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Outputs and evidence</h2>
+          <span class="section-index">06 / out/</span>
+        </div>
+        <ul class="clean-list">
+          <li><code>out/reports/</code> &mdash; machine-readable reports: artifacts, compression matrix, desktop sizes, rdepends, systemd unit inventory, test results.</li>
+          <li><code>out/logs/</code> &mdash; build logs and QEMU serial logs containing the guest-emitted markers.</li>
+          <li><code>out/images/</code> &mdash; generated disk/ISO images (not committed).</li>
+          <li><code>out/build/</code>, <code>out/stage/</code> &mdash; intermediate rootfs, built binaries, initramfs staging.</li>
+        </ul>
+        <p>All build outputs are gitignored; the repository contains sources, builders, tests and ledgers only.</p>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Repository layout</h2>
+          <span class="section-index">07 / tree</span>
+        </div>
+        <pre class="codeblock"><code>apps/         Pelican terminal (C, X11+Xft+PTY), Narwhal explorer (C), glxprobe
+assets/       brand banner artwork (SVG sources)
+boot/         Phase 0 initramfs init, Limine config; boot/phase1/ init, services
+build/        Ruby builders: phase0 ISO, phase1 rootfs/bench/disk, desktop,
+              Limine fetch, lock.yml (pinned Debian snapshot + Limine + dwm)
+core/config/  Stainless declarative configuration language parser
+core/transactions/  Phase 2 transaction CLI (in review, not in verified baseline)
+desktop/dwm/  Stainless dwm fork configuration (upstream dwm 6.8 + config.h)
+docs/         requirements, progress, decisions, architecture and this site
+licenses/     component licence inventory (scaffold; audit required before release)
+tests/        unit tests (17) plus ISO/disk smoke, negative, budget, recovery harnesses
+Makefile      all orchestration targets</code></pre>
+      </section>
+
+    </div>
+
+    <aside aria-label="Page contents">
+      <div class="aside-box">
+        <h2>Quick links</h2>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="verification.html">Verification &amp; evidence</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+          <li><a href="docs.html">Documentation index</a></li>
+        </ul>
+      </div>
+      <div class="aside-box">
+        <h2>Pins</h2>
+        <p>Debian snapshot <code>20261214T204653Z</code><br>Limine <code>v12.12.0</code><br>dwm <code>6.8</code><br>kernel <code>6.12.117</code></p>
+      </div>
+      <div class="aside-box">
+        <h2>Rule</h2>
+        <p>Unimplemented targets fail explicitly. No silent no-ops, no host-generated success markers.</p>
+      </div>
+    </aside>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="footer-brand">Stainless Linux</p>
+      <p>An independently assembled x86-64 Linux desktop &mdash; pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only SquashFS root and Btrfs data.</p>
+      <p class="fine">Verified baseline <code>85f0847</code> &middot; CI run 51691832682 &middot; static site: no JavaScript, no trackers, system fonts only.</p>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <h2 class="foot-h">Project</h2>
+        <ul>
+          <li><a href="./">Overview</a></li>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="verification.html">Verification</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="foot-h">Build</h2>
+        <ul>
+          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html#pins">Pinned inputs</a></li>
+          <li><a href="build.html#ci">CI workflow</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="foot-h">Source</h2>
+        <ul>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Progress ledger &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log &nearr;</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="wrap footer-legal">
+    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. &copy; 2026 CDRchickenpasty.</p>
+  </div>
+</footer>
+
+</body>
+</html>

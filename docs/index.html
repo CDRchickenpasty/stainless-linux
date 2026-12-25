@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Stainless Linux &middot; Independent x86-64 Linux desktop</title>
+  <meta name="description" content="Stainless Linux is an independently assembled x86-64 Linux desktop built from pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only SquashFS root and Btrfs data, verified inside QEMU in CI.">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="wrap masthead-inner">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg" alt="" width="40" height="40">
+      <span class="brand-text">
+        <strong>Stainless Linux</strong>
+        <small>Independent x86-64 Linux desktop</small>
+      </span>
+    </a>
+    <div class="masthead-right">
+      <span class="status-pill">Phase 1 verified &middot; 85f0847</span>
+      <a class="gh-link" href="https://github.com/CDRchickenpasty/stainless-linux">Source on GitHub &nearr;</a>
+    </div>
+  </div>
+  <nav class="wrap primary-nav" aria-label="Primary">
+    <a href="./" aria-current="page">Home</a><span aria-hidden="true">::</span>
+    <a href="architecture.html">Architecture</a><span aria-hidden="true">::</span>
+    <a href="verification.html">Verification</a><span aria-hidden="true">::</span>
+    <a href="build.html">Build</a><span aria-hidden="true">::</span>
+    <a href="roadmap.html">Roadmap</a><span aria-hidden="true">::</span>
+    <a href="docs.html">Documentation</a>
+  </nav>
+</header>
+
+<main id="main">
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Stainless Linux &middot; text-first &middot; guest-verified</p>
+        <h1>Pinned parts. Read-only root. Proven inside the guest.</h1>
+        <p class="lede">Stainless Linux is an independently assembled x86-64 desktop distribution: a pinned Debian trixie base, Limine on BIOS and UEFI, runit as PID&nbsp;1, a read-only SquashFS root, and Btrfs subvolumes for persistent state. Every claim is backed by a marker emitted from inside the running guest and an artifact in CI.</p>
+        <div class="actions">
+          <a class="btn" href="architecture.html">Read the architecture</a>
+          <a class="btn btn-ghost" href="build.html">Build &amp; verify</a>
+          <a class="btn btn-ghost" href="verification.html">Verification evidence</a>
+        </div>
+        <p class="hero-meta">
+          <span>verified baseline: <code>85f0847</code></span>
+          <span>CI run: 51691832682</span>
+          <span>QEMU TCG emulator only</span>
+          <span>no physical hardware tested</span>
+        </p>
+      </div>
+      <div class="terminal" aria-label="Example verified guest markers">
+        <div class="terminal-bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>ci@stainless &mdash; make phase1-smoke-bios</span>
+        </div>
+        <div class="terminal-body"><code><span class="t-prompt">$</span> make phase1-smoke-bios
+<span class="t-comment"># QEMU SeaBIOS &middot; GPT disk &middot; minimal initramfs</span>
+<span class="t-ok">STAINLESS_ROOT_MOUNTED</span> fstype=squashfs dev=/dev/vda3 generation=g36982a2005be ro=1
+<span class="t-ok">STAINLESS_STORAGE</span> generation=g36982a2005be root_dev=/dev/vda3 root_fstype=squashfs root_ro=1 data_fstype=btrfs subvols=@config,@appdata,@home
+<span class="t-ok">STAINLESS_SESSION_READY</span> display=:0 wm=dwm shell=fish audio=pipewire network=ipv4 generation=g36982a2005be
+<span class="t-accent">STAINLESS_TEST</span> x11=PASS &middot; wm=PASS &middot; fish=PASS &middot; audio=PASS &middot; network=PASS
+<span class="t-accent">STAINLESS_TEST</span> pelican_input=PASS &middot; layout=PASS &middot; narwhal=PASS &middot; firefox=PASS
+<span class="t-accent">STAINLESS_TEST</span> glx_client=PASS &middot; systemd_postinst=PASS &middot; data_writable=PASS
+<span class="t-ok">STAINLESS_TESTS_DONE</span> pass=12 fail=0
+</code></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Why Stainless</h2>
+        <span class="section-index">01 / approach</span>
+      </div>
+      <div class="card-grid">
+        <article class="card">
+          <h3>Pinned, not remastered</h3>
+          <p>The image is assembled by this repository's own Ruby/Make builders from a pinned Debian snapshot (<code>20261214T204653Z</code>), Limine v12.12.0 built from verified source, and dwm pinned by sha256. No hidden base image, no opaque remaster.</p>
+          <span class="tag tag-ok">Verified</span>
+        </article>
+        <article class="card">
+          <h3>Read-only by default</h3>
+          <p>The system root is a read-only SquashFS image compressed with zstd-15. Writes go to explicit Btrfs subvolumes (<code>@config</code>, <code>@appdata</code>, <code>@home</code>) or tmpfs; the root partition is never written at runtime.</p>
+          <span class="tag tag-ok">Verified</span>
+        </article>
+        <article class="card">
+          <h3>Small, legible supervision</h3>
+          <p>runit is PID 1. BusyBox provides the initramfs shell, tools and DHCP client; glibc and userland come from Debian. Five guest services cover graphics, network, session, readiness and selftest.</p>
+          <span class="tag tag-ok">Verified</span>
+        </article>
+        <article class="card">
+          <h3>A desktop built to fit</h3>
+          <p>Xorg with a lightweight dummy configuration, the Stainless dwm 6.8 fork (floating by default, optional tiling), the original Pelican terminal and Narwhal explorer, fish, PipeWire with WirePlumber, and Firefox ESR.</p>
+          <span class="tag tag-ok">Verified</span>
+        </article>
+        <article class="card">
+          <h3>Proof inside the guest</h3>
+          <p>Fail-closed QEMU harnesses boot the real disk on SeaBIOS and OVMF. Markers come from inside the guest: storage facts, session readiness, memory, 12 functional tests, corrupt-image rejection and a root partition headroom check.</p>
+          <span class="tag tag-ok">Verified</span>
+        </article>
+        <article class="card">
+          <h3>Boxes, eventually</h3>
+          <p>The long-term signature feature: install, put away and restore applications offline, while the core recovery path stays independent of any application or Box. Design tracked in the 72 binding decisions.</p>
+          <span class="tag tag-warn">Planned</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Verified baseline</h2>
+        <span class="section-index">02 / status</span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Verified revision</div>
+          <div class="stat-value">85f0847</div>
+          <p class="stat-note">CI run 51691832682: unit, Phase 0 regression, storage benchmark and desktop/disk jobs all PASS.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Guest tests</div>
+          <div class="stat-value">12 / 12</div>
+          <p class="stat-note">X11, dwm, fish, PipeWire audio, DHCP, Pelican input, layout toggle, Narwhal, Firefox window, glxprobe, systemd probe, writable data.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Unit tests</div>
+          <div class="stat-value">17 / 17</div>
+          <p class="stat-note">13 recipe-parser tests plus 4 ledger-audit tests that reconcile the PASS ID list with the requirements register.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Compressed root</div>
+          <div class="stat-value">403.5 MB</div>
+          <p class="stat-note">SquashFS zstd-15 payload in a 412 MiB partition with a 24 MiB reserved headroom budget (assertion T-P1-09 PASS).</p>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Idle RAM snapshot</div>
+          <div class="stat-value">142,736 kB</div>
+          <p class="stat-note">146.2 MB decimal / 139.4 MiB at readiness in 1024 MiB QEMU. Single snapshot; full settle protocol still pending.</p>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Firmware</div>
+          <div class="stat-value">BIOS + UEFI</div>
+          <p class="stat-note">Limine 12.12.0 boots the same GPT disk on SeaBIOS and OVMF 4M; two-boot persistence and corrupt-image rejection PASS.</p>
+        </div>
+      </div>
+      <div class="notice">
+        <p><strong>Scope of evidence.</strong> Everything above is QEMU 8.2.2 <strong>TCG emulator</strong> evidence on GitHub ubuntu-24.04 runners. No physical hardware, SSD boot time, real GPU, audio hardware or Wi-Fi has been tested. The codec choice is provisional and the systemd/runit gap is recorded, not closed. Read the full <a href="verification.html">verification page</a> and <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">progress ledger</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Dispatches</h2>
+        <span class="section-index">03 / log</span>
+      </div>
+      <ol class="dispatch-list">
+        <li class="dispatch">
+          <time datetime="2026-12-25">2026-12-25</time>
+          <div>
+            <h3>Phase 1 verification baseline recorded</h3>
+            <p>CI run 51691832682 on commit <code>85f0847</code> passes all four jobs. Twelve in-guest tests pass; the root partition is widened to 412 MiB with a 24 MiB reserved budget; ledger audit and headroom assertions are part of CI. Measurements, artifacts and digests are in <code>docs/progress.md</code>.</p>
+          </div>
+        </li>
+        <li class="dispatch">
+          <time datetime="2026-12-25">2026-12-25</time>
+          <div>
+            <h3>Phase 2 transactions and recovery merged for review</h3>
+            <p>Commit <code>c34061f</code> adds the <code>@snapshots</code> subvolume, the <code>stainless-txn</code> CLI (snapshot pair, manifests, restore that preserves <code>@home</code>), boot-health tracking, safe mode after two failed boots and opt-in automatic rollback. Phase 2 ledger tests are still UNTESTED; the verified baseline remains <code>85f0847</code>.</p>
+          </div>
+        </li>
+        <li class="dispatch">
+          <time datetime="2026-12-24">2026-12-24</time>
+          <div>
+            <h3>Repository documentation published</h3>
+            <p>README, <a href="architecture.html">architecture notes</a>, the 72-decision requirements register, the progress/evidence ledger and the decision log (storage choice, root headroom budget, systemd/runit gap, GLX trade-off, network scope, audio idle cost) are now written down and audited in CI.</p>
+          </div>
+        </li>
+        <li class="dispatch">
+          <time datetime="2026-12-24">2026-12-24</time>
+          <div>
+            <h3>Phase 0 boot path verified</h3>
+            <p>The pinned Limine v12.12.0 hybrid ISO boots the 175.5 MB Phase 0 image under SeaBIOS and OVMF to a runit-supervised readiness console; a negative harness proves missing markers and truncated images fail closed.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Documentation index</h2>
+        <span class="section-index">04 / reference</span>
+      </div>
+      <div class="link-index">
+        <p class="linkline"><span class="grp">Introduction</span> <a href="./">overview</a><span class="sep">&middot;</span><a href="architecture.html">architecture</a><span class="sep">&middot;</span><a href="verification.html">verification &amp; evidence</a><span class="sep">&middot;</span><a href="roadmap.html">roadmap</a></p>
+        <p class="linkline"><span class="grp">Building</span> <a href="build.html">build &amp; verify guide</a><span class="sep">&middot;</span><a href="build.html#pins">pinned inputs</a><span class="sep">&middot;</span><a href="build.html#ci">CI workflow</a><span class="sep">&middot;</span><a href="docs.html">documentation index</a></p>
+        <p class="linkline"><span class="grp">Source</span> <a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/architecture.md">architecture.md &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements.md &nearr;</a></p>
+        <p class="linkline"><span class="grp">Ledgers</span> <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">progress &amp; evidence &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decision log &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/licenses/README.md">licence inventory &nearr;</a></p>
+      </div>
+      <p class="meta-line">Design cues: the text-first UNIX and BSD project sites of CRUX, FreeBSD, Bedrock Linux and Plan&nbsp;9 &mdash; rebuilt for Stainless Linux as a hand-written static site with no JavaScript, no trackers and system fonts only.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="footer-brand">Stainless Linux</p>
+      <p>An independently assembled x86-64 Linux desktop &mdash; pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only SquashFS root and Btrfs data.</p>
+      <p class="fine">Verified baseline <code>85f0847</code> &middot; CI run 51691832682 &middot; static site: no JavaScript, no trackers, system fonts only.</p>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <h2 class="foot-h">Project</h2>
+        <ul>
+          <li><a href="./">Overview</a></li>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="verification.html">Verification</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="foot-h">Build</h2>
+        <ul>
+          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html#pins">Pinned inputs</a></li>
+          <li><a href="build.html#ci">CI workflow</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="foot-h">Source</h2>
+        <ul>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Progress ledger &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log &nearr;</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="wrap footer-legal">
+    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. &copy; 2026 CDRchickenpasty.</p>
+  </div>
+</footer>
+
+</body>
+</html>

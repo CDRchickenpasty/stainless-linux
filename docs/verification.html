@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Verification &amp; evidence &middot; Stainless Linux</title>
+  <meta name="description" content="Stainless Linux verification: guest-emitted markers, fail-closed QEMU harnesses, test matrix, measurements, artifacts and honest limits.">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="wrap masthead-inner">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg" alt="" width="40" height="40">
+      <span class="brand-text">
+        <strong>Stainless Linux</strong>
+        <small>Independent x86-64 Linux desktop</small>
+      </span>
+    </a>
+    <div class="masthead-right">
+      <span class="status-pill">Phase 1 verified &middot; 85f0847</span>
+      <a class="gh-link" href="https://github.com/CDRchickenpasty/stainless-linux">Source on GitHub &nearr;</a>
+    </div>
+  </div>
+  <nav class="wrap primary-nav" aria-label="Primary">
+    <a href="./">Home</a><span aria-hidden="true">::</span>
+    <a href="architecture.html">Architecture</a><span aria-hidden="true">::</span>
+    <a href="verification.html" aria-current="page">Verification</a><span aria-hidden="true">::</span>
+    <a href="build.html">Build</a><span aria-hidden="true">::</span>
+    <a href="roadmap.html">Roadmap</a><span aria-hidden="true">::</span>
+    <a href="docs.html">Documentation</a>
+  </nav>
+</header>
+
+<main id="main">
+
+  <div class="page-head">
+    <div class="wrap">
+      <p class="breadcrumb"><a href="./">Home</a> / Verification</p>
+      <p class="eyebrow">Verification &middot; QEMU TCG emulator evidence</p>
+      <h1>Proof inside the guest, or it does not count.</h1>
+      <p class="lede">The host never prints success markers. Limine boots the real disk in QEMU, the initramfs and runit services run inside the guest, and the harness fails closed on a timeout, an early QEMU exit or any missing marker. Every PASS below maps to a test ID and an artifact.</p>
+    </div>
+  </div>
+
+  <div class="wrap doc-grid">
+    <div>
+
+      <section class="section" style="padding-top:34px">
+        <div class="section-head">
+          <h2>How verification works</h2>
+          <span class="section-index">01 / method</span>
+        </div>
+        <ul class="clean-list">
+          <li><strong>Guest markers.</strong> The initramfs, readiness service and selftest emit <code>STAINLESS_ROOT_MOUNTED</code>, <code>STAINLESS_STORAGE</code>, <code>STAINLESS_SESSION_READY</code>, <code>STAINLESS_MEM</code>, <code>STAINLESS_PROC</code>, <code>STAINLESS_BOOTTIME</code>, <code>STAINLESS_TEST</code> and <code>STAINLESS_TESTS_DONE</code> from inside the running guest.</li>
+          <li><strong>Fail-closed QEMU harnesses.</strong> <code>tests/images/qemu_disk_smoke.rb</code> boots the same GPT disk image on SeaBIOS or OVMF 4M with fresh NVRAM, killing QEMU only after every required marker appears. Missing markers, timeouts and early exits are failures.</li>
+          <li><strong>Negative tests.</strong> The harness must reject a corrupted root superblock (the guest prints <code>STAINLESS_ROOT_FAIL</code>) and a truncated disk.</li>
+          <li><strong>Assertions in the builder.</strong> The root image must fit the 412 MiB partition with at least 24 MiB reserved headroom; the raw virtual disk must stay under 1 GiB (T-P1-09).</li>
+          <li><strong>Ledger audit.</strong> Unit tests T-L-01&hellip;04 reconcile the PASS ID list in <code>docs/progress.md</code> against <code>docs/requirements.md</code>, require the verified-revision rule, and guard the documented trade-offs.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Verified baseline</h2>
+          <span class="section-index">02 / what passed</span>
+        </div>
+        <div class="notice">
+          <p><strong>Verified revision <code>85f0847</code> &middot; CI run 51691832682 &middot; 2026-12-25.</strong> Environment: GitHub-hosted <code>ubuntu-24.04</code> runner, Ruby 3.2.3, QEMU 8.2.2 under TCG (<code>-accel tcg -cpu max</code>; runner <code>/dev/kvm</code> not read/write), OVMF 4M. No physical hardware.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption>CI jobs in the verified run</caption>
+            <thead><tr><th>Job</th><th>Result</th><th>Covers</th></tr></thead>
+            <tbody>
+              <tr><td><code>unit</code></td><td><strong>PASS</strong> 17/17</td><td>13 recipe-parser tests + T-L-01&hellip;04 ledger audit</td></tr>
+              <tr><td><code>phase0-boot</code></td><td><strong>PASS</strong></td><td>Limine hybrid ISO regression on SeaBIOS and OVMF; negative harness tests</td></tr>
+              <tr><td><code>phase1-storage</code></td><td><strong>PASS</strong></td><td>SquashFS/EROFS codec matrix, cold 150-file sample method (T-P1-01)</td></tr>
+              <tr><td><code>phase1-desktop</code></td><td><strong>PASS</strong></td><td>Headroom assertion T-P1-09; BIOS/UEFI disk boots with 12 guest tests; two-boot persistence; corrupt/truncated image rejection</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Test matrix</h2>
+          <span class="section-index">03 / IDs</span>
+        </div>
+        <p><strong>PASS 23 &middot; FAIL 0 &middot; SKIP 0 &middot; BLOCKED 1 &middot; UNTESTED 7</strong> (31 test IDs at the verified revision).</p>
+        <div class="table-wrap">
+          <table>
+            <caption>Test IDs at 85f0847</caption>
+            <thead><tr><th>Group</th><th>IDs</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>PASS</td><td><code>T-U-01</code>, <code>T-P0-01&hellip;07</code>, <code>T-P1-01&hellip;09</code>, <code>T-P1-11</code>, <code>T-P1-16</code>, <code>T-L-01&hellip;04</code></td><td>Unit, Phase 0, storage, desktop, persistence, negative, budget, systemd probe, GLX probe and ledger audit.</td></tr>
+              <tr><td>BLOCKED</td><td><code>T-P1-14</code></td><td>Wi-Fi switching &mdash; no Wi-Fi hardware or firmware in the QEMU runner.</td></tr>
+              <tr><td>UNTESTED</td><td><code>T-P1-10</code>, <code>T-P1-12</code>, <code>T-P1-13</code>, <code>T-P1-15</code>, <code>T-P1-17</code>, <code>T-P1-18</code>, <code>T-P1-19</code></td><td>Per-codec guest boot times; network reconnect and candidate benchmark; Firefox WebGL/video under disabled GLX; gaming Box; PipeWire on-demand start.</td></tr>
+              <tr><td>Phase 2, UNTESTED</td><td><code>T-P2-01&hellip;06</code></td><td>Snapshot pair/manifest/restore, sentinel preservation, safe mode, opt-in automatic rollback. Code merged in <code>c34061f</code>; not part of the verified baseline.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Evidence artifacts</h2>
+          <span class="section-index">04 / digests</span>
+        </div>
+        <div class="artifact-list">
+          <div class="artifact">
+            <strong>unit-evidence-85f08472d494ec8b632a2e385db8a3f471116dc1-1</strong>
+            <p>ID 17811381369 &middot; 732 B &middot; <code>out/reports/tests/unit.json</code></p>
+            <code>zip sha256 c8b0527ff4110c9859912a100aaf3370a76d66ee1e1eb05f26962dd2f1e28155</code>
+          </div>
+          <div class="artifact">
+            <strong>phase1-storage-evidence-85f08472d494ec8b632a2e385db8a3f471116dc1-1</strong>
+            <p>ID 17813040615 &middot; 612,730 B &middot; corrected codec matrix and method</p>
+            <code>zip sha256 26baa7ba3e3824c353cb6d3815e544e5c227a45dea6ffce3e626831454628d10</code>
+          </div>
+          <div class="artifact">
+            <strong>phase1-desktop-evidence-85f08472d494ec8b632a2e385db8a3f471116dc1-1</strong>
+            <p>ID 17812756764 &middot; 112,557 B &middot; artifacts, budget test, recovery probe logs, serial logs</p>
+            <code>zip sha256 a268778a52ea257adcc05b7308cd035fae9e94f8b30891a0ce2885eaf41b63c8</code>
+          </div>
+          <div class="artifact">
+            <strong>Phase 0 baseline — CI run 51534186576</strong>
+            <p>ISO 175,538,176 B &middot; <code>stainless-phase0.iso</code></p>
+            <code>sha256 f5b137e3b6e374dddbe46a1e7ded2219aee11f459fcd25d3d942072874e34de3</code>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Measurements</h2>
+          <span class="section-index">05 / numbers</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption>Core measurements (QEMU TCG emulator, 1024 MiB RAM)</caption>
+            <thead><tr><th>Metric</th><th>Measured</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Compressed root</td><td class="num">403,513,344 B</td><td>SquashFS zstd-15 storage payload; root partition 412 MiB, 24 MiB reserved headroom</td></tr>
+              <tr><td>Initramfs</td><td class="num">2,449,557 B</td><td>BusyBox + 9-module closure</td></tr>
+              <tr><td>Idle RAM snapshot</td><td class="num">142,736 kB used</td><td>146.2 MB decimal / 139.4 MiB at readiness; 26c52a7 measured 140,212 kB; single snapshot only</td></tr>
+              <tr><td>Kernel start &rarr; session ready</td><td class="num">100.78 s</td><td><code>STAINLESS_BOOTTIME uptime_s</code> under TCG; no physical SSD measured</td></tr>
+              <tr><td>QEMU spawn &rarr; all markers</td><td class="num">175&ndash;177 s</td><td>26c52a7 baseline: BIOS 175.4 s, UEFI 177.3 s, persistence 176.6 / 170.3 s; includes tests and Firefox</td></tr>
+              <tr><td>Stripped desktop binaries</td><td class="num">59,840 / 27,008 / 18,592 B</td><td>dwm / Pelican / Narwhal; 16&ndash;18 % smaller after <code>strip --strip-unneeded</code></td></tr>
+              <tr><td>Xorg RSS</td><td class="num">14,884 kB</td><td>26c52a7 after disabling GLX/DRI and 4 MiB VideoRam (was 63,868 kB, &minus;76.7 %); 85f0847 measured 16,100 kB</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Storage codec comparison (provisional choice)</h3>
+        <p>Payload: phase 1 rootfs without <code>/boot</code>, apt caches, docs and logs. The cold column is the aggregate wall latency of a cold <strong>150-file sample</strong> (3,373,900 B) after <code>mount -o loop,ro</code> and host <code>sync; echo 3 &gt; /proc/sys/vm/drop_caches</code> &mdash; not an image-wide cold-read throughput. Re-measured on <code>85f0847</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <caption>Storage codec matrix (85f0847)</caption>
+            <thead><tr><th>Variant</th><th>Bytes</th><th>Ratio</th><th>Build s</th><th>Cold 150-file sample s</th><th>Sample MB/s</th></tr></thead>
+            <tbody>
+              <tr><td>SquashFS xz-bcj</td><td class="num">369,659,904</td><td class="num">0.3363</td><td class="num">306.90</td><td class="num">0.2729</td><td class="num">12.36</td></tr>
+              <tr><td>SquashFS zstd-19-1M</td><td class="num">373,309,440</td><td class="num">0.3396</td><td class="num">210.05</td><td class="num">0.2625</td><td class="num">12.85</td></tr>
+              <tr><td><strong>SquashFS zstd-15 (chosen, provisional)</strong></td><td class="num"><strong>403,513,344</strong></td><td class="num"><strong>0.3671</strong></td><td class="num"><strong>93.38</strong></td><td class="num"><strong>0.0698</strong></td><td class="num"><strong>48.35</strong></td></tr>
+              <tr><td>SquashFS gzip</td><td class="num">438,292,480</td><td class="num">0.3987</td><td class="num">68.19</td><td class="num">0.1106</td><td class="num">30.49</td></tr>
+              <tr><td>EROFS lzma</td><td class="num">456,183,808</td><td class="num">0.4150</td><td class="num">280.57</td><td class="num">0.0914</td><td class="num">36.90</td></tr>
+              <tr><td>EROFS zstd</td><td colspan="5">unsupported &mdash; Ubuntu 24.04 erofs-utils exits 1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Both zstd-15 and xz-bcj fit the 512 MB budget, so boot/read latency and build time decided. xz-bcj remains the next candidate if per-codec guest boot times are equivalent within noise (T-P1-10, UNTESTED).</p>
+
+        <h3>Largest installed components</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>dpkg Installed-Size (kB, top)</caption>
+            <thead><tr><th>Package</th><th>Installed kB</th></tr></thead>
+            <tbody>
+              <tr><td>firefox-esr</td><td class="num">301,518</td></tr>
+              <tr><td>libllvm19</td><td class="num">126,696</td></tr>
+              <tr><td>linux-image-6.12.117+deb13-amd64</td><td class="num">108,901</td></tr>
+              <tr><td>mesa-libgallium</td><td class="num">41,615</td></tr>
+              <tr><td>cpp-14-x86-64-linux-gnu</td><td class="num">34,503</td></tr>
+              <tr><td>libgtk-3-common</td><td class="num">30,916</td></tr>
+              <tr><td>libperl5.40</td><td class="num">29,322</td></tr>
+              <tr><td>libz3-4</td><td class="num">27,142</td></tr>
+              <tr><td>udev</td><td class="num">10,236</td></tr>
+              <tr><td>systemd</td><td class="num">9,944</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Idle process RSS at readiness on 85f0847</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>STAINLESS_PROC samples (kB)</caption>
+            <thead><tr><th>Process</th><th>RSS kB</th><th>Role</th></tr></thead>
+            <tbody>
+              <tr><td>Xorg</td><td class="num">16,100</td><td>X server, dummy driver, GLX/DRI disabled</td></tr>
+              <tr><td>wireplumber</td><td class="num">13,092</td><td>PipeWire session manager (idle, no client)</td></tr>
+              <tr><td>pipewire</td><td class="num">6,828</td><td>Audio graph daemon</td></tr>
+              <tr><td>dwm</td><td class="num">5,884</td><td>Window manager</td></tr>
+              <tr><td>dbus-daemon</td><td class="num">2,164</td><td>Session bus</td></tr>
+              <tr><td>runsvdir + 5 runsv</td><td class="num">&asymp; 8,800</td><td>Service supervision</td></tr>
+              <tr><td>selftest / run / busybox</td><td class="num">&asymp; 5,064</td><td>One-shot verification and sleeps</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Known gaps and honest limits</h2>
+          <span class="section-index">06 / caveats</span>
+        </div>
+        <ul class="clean-list cross">
+          <li><strong>No physical hardware.</strong> Everything is QEMU TCG evidence. SSD boot time, real GPUs, audio hardware, USB and Wi-Fi are untested; the &lt;5 s boot target is unmeasured.</li>
+          <li><strong>Idle RAM protocol pending.</strong> 142,736 kB is a single readiness snapshot, not the 60 s settle &times; 5 cold-boot protocol; observed snapshots ranged 140,212&ndash;142,736 kB.</li>
+          <li><strong>Provisional codec.</strong> zstd-15 is chosen pending per-codec guest boot comparisons (T-P1-10).</li>
+          <li><strong>systemd/udev gap.</strong> Debian's systemd and udev packages are installed while runit is PID 1. D-011 lists each affected package as supplied-with-runit-definition, partial or unsupported; the T-P1-11 probe records behaviour but does not close the gap.</li>
+          <li><strong>Network benchmark scope.</strong> Only cold DHCP connect is verified; reconnect-after-sleep and Wi-Fi switching are untested (Wi-Fi blocked in QEMU); candidate comparison T-P1-15 is untested.</li>
+          <li><strong>GLX/DRI disabled</strong> to meet the RAM target. The Firefox window is verified; WebGL/video and the optional gaming Box remain untested.</li>
+          <li><strong>No release yet.</strong> Installer, recovery, Boxes, USB image, signed release and licence audit are not implemented; the licence inventory is a scaffold.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2>Reproduce</h2>
+          <span class="section-index">07 / commands</span>
+        </div>
+        <pre class="codeblock"><code>make test                 # 17 unit tests (recipe parser + ledger audit)
+make phase1-rootfs        # pinned Debian snapshot + desktop package set
+make desktop              # dwm fork + Pelican + Narwhal + glxprobe
+make phase1-disk          # ESP + SquashFS root + Btrfs data + GPT image
+make phase1-budget        # root image vs 412 MiB partition assertion
+make phase1-smoke-bios    # SeaBIOS disk boot + 12 in-guest tests
+make phase1-smoke-uefi    # OVMF 4M disk boot + 12 in-guest tests
+make phase1-persist       # two-boot persistence test
+make phase1-negative      # corrupted root + truncated disk rejected
+make phase1-bench         # codec matrix (cold 150-file sample)
+make verify               # Phase 0 ISO path (BIOS + UEFI + negative)</code></pre>
+        <p>Ledgers: <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">progress.md &nearr;</a>, <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements.md &nearr;</a>, <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decisions.md &nearr;</a>.</p>
+      </section>
+
+    </div>
+
+    <aside aria-label="Page contents">
+      <div class="aside-box">
+        <h2>Counts at 85f0847</h2>
+        <p><strong>PASS</strong> 23<br><strong>FAIL</strong> 0<br><strong>SKIP</strong> 0<br><strong>BLOCKED</strong> 1<br><strong>UNTESTED</strong> 7</p>
+      </div>
+      <div class="aside-box">
+        <h2>Environment</h2>
+        <p>GitHub <code>ubuntu-24.04</code> runner<br>Ruby 3.2.3<br>QEMU 8.2.2 TCG<br>OVMF 4M<br>1024 MiB guest RAM<br>no KVM, no physical hardware</p>
+      </div>
+      <div class="aside-box">
+        <h2>More</h2>
+        <ul>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <p class="footer-brand">Stainless Linux</p>
+      <p>An independently assembled x86-64 Linux desktop &mdash; pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only SquashFS root and Btrfs data.</p>
+      <p class="fine">Verified baseline <code>85f0847</code> &middot; CI run 51691832682 &middot; static site: no JavaScript, no trackers, system fonts only.</p>
+    </div>
+    <div class="footer-cols">
+      <div>
+        <h2 class="foot-h">Project</h2>
+        <ul>
+          <li><a href="./">Overview</a></li>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="verification.html">Verification</a></li>
+          <li><a href="roadmap.html">Roadmap</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="foot-h">Build</h2>
+        <ul>
+          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html#pins">Pinned inputs</a></li>
+          <li><a href="build.html#ci">CI workflow</a></li>
+          <li><a href="docs.html">Documentation</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="foot-h">Source</h2>
+        <ul>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Progress ledger &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log &nearr;</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="wrap footer-legal">
+    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. &copy; 2026 CDRchickenpasty.</p>
+  </div>
+</footer>
+
+</body>
+</html>
