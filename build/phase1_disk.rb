@@ -63,11 +63,11 @@ end
 
 def overlay_rootfs(m, gen)
   stage = File.join(OUT, "stage", "desktop", "bin")
-  %w[dwm pelican narwhal glxprobe].each do |b|
-    die "desktop binary missing: #{File.join(stage, b)} (run `make desktop`)" unless File.file?(File.join(stage, b))
+  %w[dwm pelican narwhal glxprobe stainless-boxes stainless-snapshots].each do |b|
+    die "desktop binary missing: #{File.join(stage, b)} (run ruby build/desktop.rb)" unless File.file?(File.join(stage, b))
   end
   run!(NAME, root_cmd("install", "-d", File.join(ROOTFS, "usr/local/bin")))
-  %w[dwm pelican narwhal glxprobe].each do |b|
+  %w[dwm pelican narwhal glxprobe stainless-boxes stainless-snapshots].each do |b|
     run!(NAME, root_cmd("install", "-m", "0755", File.join(stage, b), File.join(ROOTFS, "usr/local/bin", b)))
   end
   scripts = {
@@ -280,7 +280,8 @@ def build_data_image(m)
     run!(NAME, root_cmd("chown", "0:#{gid}", File.join(mnt, "@appdata")))
     run!(NAME, root_cmd("chmod", "0775", File.join(mnt, "@appdata")))
     run!(NAME, root_cmd("chmod", "0755", File.join(mnt, "@config")))
-    run!(NAME, root_cmd("chmod", "0755", File.join(mnt, "@snapshots")))
+    run!(NAME, root_cmd("chown", "0:#{gid}", File.join(mnt, "@snapshots")))
+    run!(NAME, root_cmd("chmod", "2775", File.join(mnt, "@snapshots")))
     run!(NAME, root_cmd("sync"))
   ensure
     system(*root_cmd("umount", mnt), out: File::NULL, err: File::NULL)

@@ -45,6 +45,7 @@
       </div>
       <div class="docs-nav-group">
         <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="desktop-apps.html">Desktop apps</a>
         <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
       </div>
       <div class="docs-nav-group">
@@ -72,7 +73,7 @@
 
     <div class="callout callout-note">
       <p><strong>Note:</strong> Stainless Linux has no installer or downloadable image yet. You run it by building the disk image and booting it in QEMU. Where a feature below is still untested or not built, the page says so.</p>
-      <p><strong>App parity:</strong> every guide below is meant to be doable from desktop apps as well as the command line. Boxes, Snapshots and Recovery, Settings and the app launcher are planned but not built yet; the commands shown are the current interface (design rule D-018).</p>
+      <p><strong>App parity:</strong> every guide below is meant to be doable from desktop apps as well as the command line. The Boxes app (<code>stainless-boxes</code>) and Snapshots and Recovery app (<code>stainless-snapshots</code>) are now implemented in development images and awaiting CI verification; the Settings app and launcher are still planned (design rule D-018).</p>
     </div>
 
     <h2>Getting started</h2>
@@ -89,6 +90,10 @@
 
     <h2>Applications</h2>
     <div class="docs-grid">
+      <div class="docs-item">
+        <a class="docs-item-title" href="desktop-apps.html">Desktop apps</a>
+        <p class="docs-item-desc">The Boxes and Snapshots and Recovery desktop apps, the planned Settings app and launcher, and how they map to the same engines as the CLI.</p>
+      </div>
       <div class="docs-item">
         <a class="docs-item-title" href="apps.html">Boxes and apps</a>
         <p class="docs-item-desc">Install an app into its own Box, put it away to reclaim space, verify and restore offline bundles, and manage updates and shared dependencies.</p>

@@ -8,8 +8,10 @@ code exists but is **UNTESTED** — it is never a claim of working end-to-end fu
 **Graphical parity (D-018):** every user-facing capability — Boxes, snapshots and recovery,
 settings, updates and launching boxed apps — must be operable from a desktop app as well as the
 CLI. CLI-only behaviour is incomplete until its app exists; the CLI stays for scripting, headless
-and recovery use. The required apps are planned and not implemented yet, so no PASS row claims
-them.
+and recovery use. The Boxes app (`stainless-boxes`) and Snapshots and Recovery app
+(`stainless-snapshots`) are implemented in development HEAD with guest smoke tests and are
+UNTESTED until CI records them; the Settings app and launcher are planned, so no PASS row claims
+the apps yet.
 
 Phase 0 executed in CI run 51534186576 (commit `cab095f`, 2026-12-24), job `phase0-boot` PASS;
 evidence artifact `phase0-evidence-cab095fef05535aea93f2768963b2e8ec61ba87f-1` (artifact ID

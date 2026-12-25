@@ -45,6 +45,7 @@
       </div>
       <div class="docs-nav-group">
         <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="desktop-apps.html">Desktop apps</a>
         <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
       </div>
       <div class="docs-nav-group">
@@ -128,7 +129,7 @@ stainless-txn restore tx-0001</code></pre>
 
     <h2>Limits and what is not built yet</h2>
     <ul>
-      <li>There is no graphical recovery environment or installer yet; recovery runs from the initramfs before the desktop starts and is driven by the recipe file and the CLI. A Snapshots and Recovery desktop app is required by design rule D-018 and is planned; the CLI is the current interface.</li>
+      <li>There is no graphical recovery environment or installer yet; recovery runs from the initramfs before the desktop starts and is driven by the recipe file and the CLI. A Snapshots and Recovery desktop app (<code>stainless-snapshots</code>, <kbd>Mod+R</kbd>) is now included in development images and awaiting CI; the CLI remains the scripting and emergency interface.</li>
       <li>Only <code>@config</code> and <code>@appdata</code> are rolled back. If the read-only root image itself is corrupt, rebuild and reflash the disk image.</li>
       <li>Transactions snapshot configuration and app data; they do not backup files in <code>/home/stainless</code>.</li>
       <li>Recovery paths are verified in QEMU by simulating failed boots (<code>stainless.simulate.fail=1</code> on the kernel command line); no physical hardware has been tested.</li>

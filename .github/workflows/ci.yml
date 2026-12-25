@@ -18,9 +18,16 @@ jobs:
       - name: Install Ruby
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ruby-full
+          sudo apt-get install -y --no-install-recommends ruby-full build-essential \
+            libx11-dev libxft-dev libfontconfig1-dev libxrender-dev
       - name: Unit tests
         run: ruby tests/unit/run_all.rb
+      - name: Compile desktop apps (Boxes and Snapshots front ends)
+        run: |
+          gcc -Os -Wall -Wextra -std=c11 -D_GNU_SOURCE -I/usr/include/freetype2 \
+            apps/boxes/boxes.c -o /tmp/stainless-boxes -lX11 -lXft -lfontconfig -lXrender
+          gcc -Os -Wall -Wextra -std=c11 -D_GNU_SOURCE -I/usr/include/freetype2 \
+            apps/snapshots/snapshots.c -o /tmp/stainless-snapshots -lX11 -lXft -lfontconfig -lXrender
       - name: Upload unit evidence
         if: always()
         uses: actions/upload-artifact@v4

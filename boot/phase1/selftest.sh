@@ -164,6 +164,31 @@ if [ "$FFOK" = 1 ]; then ok firefox; log "firefox_window_seconds=$FF_SECS"; else
 killall_q firefox-esr firefox firefox-bin pelican narwhal
 sleep 0.5
 
+# --- Boxes and Snapshots desktop apps: windows map under X11 -----------------
+for APPSPEC in "stainless-boxes:StainlessBoxes:boxes_gui" "stainless-snapshots:StainlessSnapshots:snapshots_gui"; do
+  APPBIN=${APPSPEC%%:*}
+  REST=${APPSPEC#*:}
+  APPCLASS=${REST%%:*}
+  APPTEST=${REST#*:}
+  if [ -x "/usr/local/bin/$APPBIN" ]; then
+    $RUN "$APPBIN" >/tmp/$APPBIN.log 2>&1 &
+    APP_PID=$!
+    AW=
+    j=0
+    while [ "$j" -lt 100 ]; do
+      AW=$(xdotool search --class "$APPCLASS" 2>/dev/null | head -n 1)
+      [ -n "$AW" ] && break
+      sleep 0.1
+      j=$((j + 1))
+    done
+    if [ -n "$AW" ]; then ok "$APPTEST"; else bad "$APPTEST" "no $APPCLASS window"; fi
+    kill "$APP_PID" 2>/dev/null || true
+    sleep 0.2
+  else
+    bad "$APPTEST" "$APPBIN missing"
+  fi
+done
+
 # --- GLX client under the GLX/DRI-disabled Xorg (T-P1-16) --------------------
 if [ -x /usr/local/bin/glxprobe ]; then
   GOUT=$($RUN /usr/local/bin/glxprobe 2>&1)

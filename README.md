@@ -266,8 +266,10 @@ runit services in `/run/service`:
 ## Transactions, boot health and recovery
 
 Phase 2 makes changes to configuration and app data transactional. The CLI is
-`core/transactions/stainless-txn` (installed as `/usr/local/bin/stainless-txn`). A Snapshots and
-Recovery desktop app is required by D-018 and is not built yet; the CLI is the current interface:
+`core/transactions/stainless-txn` (installed as `/usr/local/bin/stainless-txn`). The graphical
+Snapshots and Recovery app is `apps/snapshots/snapshots.c` (installed as `stainless-snapshots`,
+opened with `Mod+R`); it uses the same CLI engine and carries a guest smoke test. The CLI remains
+the scripting and emergency interface:
 
 | Command | What it does |
 |---|---|
@@ -303,8 +305,10 @@ itself (T-P2-06, 7/7 checks in `out/reports/tests/phase2-recovery.json`).
 Boxes is the signature application model (decision D-017). Each application is installed into
 its own separate root, never into the system root. The implementation lives in
 `core/boxes/stainless-store` (installed as `/usr/local/bin/stainless-store`) and adapters in
-`core/adapters/` (installed to `/usr/local/lib/stainless/adapters`). A graphical Boxes desktop
-app is required by D-018 and is not built yet; the CLI below is the current interface.
+`core/adapters/` (installed to `/usr/local/lib/stainless/adapters`). The graphical Boxes app is
+`apps/boxes/boxes.c` (installed as `stainless-boxes`, opened with `Mod+X`); it exposes the same
+operations through the same CLI engine and carries a guest smoke test. The Settings app and
+launcher integration required by D-018 are still planned.
 
 Store layout under `/stainless/appdata/store` (override with `STAINLESS_STORE_ROOT` for tests):
 
@@ -692,8 +696,10 @@ points here for full technical detail.
 
 Phases 0, 1 and 2 are verified. The immediate next work is:
 
-1. Build the desktop apps required by D-018: Boxes, Snapshots and Recovery, Settings, and
-   application launcher/menu integration, all driven by the same engines as the CLI.
+1. Verify the desktop apps required by D-018: the Boxes app (`stainless-boxes`) and Snapshots
+   and Recovery app (`stainless-snapshots`) are implemented with guest smoke tests and await CI;
+   next add the Settings app and application launcher/menu integration, all driven by the same
+   engines as the CLI.
 2. Verify the Boxes store in CI (record T-B-01 to T-B-08).
 3. Wire recipe config `apply`, `export` and `reimport` into the transaction/journal path so
    desktop and config edits persist.

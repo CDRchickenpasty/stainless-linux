@@ -5,6 +5,7 @@
 # failed boots, or opt-in automatic rollback), mounts the read-only compressed
 # root and the Btrfs data subvolumes, then hands PID 1 to runit in the new root.
 BB=/bin/busybox
+umask 002
 $BB mount -t proc proc /proc
 $BB mount -t sysfs sysfs /sys
 $BB mount -t devtmpfs devtmpfs /dev
@@ -43,6 +44,7 @@ else
   printf 'STAINLESS_SNAPSHOT_MOUNT_FAIL dev=%s\n' "$DATADEV" > /dev/console
 fi
 $BB mkdir -p /snap/state /snap/transactions
+$BB chmod 2775 /snap/state /snap/transactions 2>/dev/null || true
 STATE=/snap/state/boot-health
 attempts=0
 failed_boots=0

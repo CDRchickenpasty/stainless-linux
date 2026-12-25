@@ -71,7 +71,9 @@ build_one.call("dwm", File.join(src, "dwm"), nil)
 
 apps = {
   "pelican" => { src: "apps/pelican/pelican.c", libs: %w[-lX11 -lXft -lfontconfig -lXrender -lutil] },
-  "narwhal" => { src: "apps/narwhal/narwhal.c", libs: %w[-lX11 -lXft -lfontconfig -lXrender] }
+  "narwhal" => { src: "apps/narwhal/narwhal.c", libs: %w[-lX11 -lXft -lfontconfig -lXrender] },
+  "stainless-boxes" => { src: "apps/boxes/boxes.c", libs: %w[-lX11 -lXft -lfontconfig -lXrender] },
+  "stainless-snapshots" => { src: "apps/snapshots/snapshots.c", libs: %w[-lX11 -lXft -lfontconfig -lXrender] }
 }
 apps.each do |name, spec|
   out = File.join(STAGE, "bin", name)

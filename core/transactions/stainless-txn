@@ -11,6 +11,7 @@
 # persistent @snapshots subvolume mounted at /stainless/snapshots, so they
 # are never part of the state being rolled back.
 set -eu
+umask 002
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Desktop apps · Stainless Linux docs</title>
+  <meta name="description" content="The planned Stainless Linux desktop apps: Boxes app, Snapshots and Recovery app, Settings app and launcher, and how their workflows map to the same engines as the CLI.">
+  <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css?v=4">
+</head>
+<body class="docs-body">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="frame header-row">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
+    </a>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">Requirements</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">Progress</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decisions</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <nav>
+      <p class="docs-nav-title"><a href="docs.html">Documentation</a></p>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Getting started</p>
+        <a class="docs-nav-link" href="docs.html">Overview</a>
+        <a class="docs-nav-link" href="getting-started.html">Boot and first session</a>
+        <a class="docs-nav-link" href="desktop.html">Using the desktop</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="desktop-apps.html" aria-current="page">Desktop apps</a>
+        <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">System</p>
+        <a class="docs-nav-link" href="configuration.html">Configuration</a>
+        <a class="docs-nav-link" href="recovery.html">Snapshots and recovery</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Help</p>
+        <a class="docs-nav-link" href="troubleshooting.html">Troubleshooting</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Reference</p>
+        <a class="docs-nav-link" href="architecture.html">Architecture</a>
+        <a class="docs-nav-link" href="verification.html">Verification</a>
+        <a class="docs-nav-link" href="build.html">Build guide</a>
+      </div>
+    </nav>
+  </aside>
+
+  <article class="docs-article">
+    <p class="docs-crumb"><a href="./">Home</a> / <a href="docs.html">Docs</a> / Desktop apps</p>
+    <h1>Desktop apps</h1>
+    <p class="docs-lede">Stainless Linux is designed so that everything a user does — installing and putting away apps, snapshots and recovery, settings, launching programs — can be done from a desktop app, with the command line available for scripts, headless use and emergencies.</p>
+
+    <div class="callout callout-warning">
+      <p><strong>Status:</strong> the <strong>Boxes app</strong> (<code>stainless-boxes</code>, <kbd>Mod+X</kbd>) and the <strong>Snapshots and Recovery app</strong> (<code>stainless-snapshots</code>, <kbd>Mod+R</kbd>) are implemented in development images and have guest smoke tests; they are marked untested in the ledger until the next green CI run and are not part of the verified 1.0 baseline. The Settings app and application launcher are still planned (design rule D-018). The command-line equivalents on the <a href="apps.html">Boxes</a>, <a href="recovery.html">recovery</a> and <a href="configuration.html">configuration</a> pages work today.</p>
+    </div>
+
+    <h2>Design rules for the apps</h2>
+    <ul>
+      <li><strong>Same engine, two faces.</strong> Each app is a front end to the same engine as the CLI: the Boxes app calls <code>stainless-store</code>, the Snapshots and Recovery app calls <code>stainless-txn</code>, and the Settings app uses the recipe parser. Nothing exists only in the app.</li>
+      <li><strong>No terminal required.</strong> A feature is not complete while it can only be used from the CLI.</li>
+      <li><strong>Safe by default.</strong> Destructive actions ask for confirmation and show the exact transaction or bundle involved.</li>
+      <li><strong>Small and native.</strong> The apps are small original C/X11/Xft tools like Pelican and Narwhal; they add no packages.</li>
+    </ul>
+
+    <h2>Launcher and application menu</h2>
+    <p>The desktop launcher (or application menu) is the entry point for the other apps and for Boxed applications.</p>
+    <ul>
+      <li>Open <strong>Boxes</strong>, <strong>Snapshots and Recovery</strong> and <strong>Settings</strong> from the launcher.</li>
+      <li>See installed Boxed applications and start them with one click.</li>
+      <li>Put away or restore a boxed app without opening a terminal.</li>
+      <li>Show a clear indicator when the system booted in safe mode.</li>
+    </ul>
+
+    <h2>Boxes app</h2>
+    <p>The Boxes app (<code>stainless-boxes</code>) is the graphical front end for applications and offline bundles. Open it with <kbd>Mod+X</kbd> or by running <code>stainless-boxes</code> from Pelican. Use the arrow keys to select a box and the keys shown at the bottom of the window to act.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Task</th><th>In the Boxes app</th><th>Terminal equivalent</th></tr></thead>
+        <tbody>
+          <tr><td>See installed apps</td><td>Open the <em>Installed</em> list; each row shows app name, version, adapter and dependencies. Select a row for details.</td><td><code>stainless-store list</code>, <code>stainless-store status BOX</code></td></tr>
+          <tr><td>Install an app</td><td>Choose <em>Install</em>, pick a local <code>.deb</code>, <code>.AppImage</code> or <code>.flatpak</code>, add any dependency files if shown, and confirm.</td><td><code>stainless-store install ARTIFACT [DEPS...]</code></td></tr>
+          <tr><td>Shared dependencies</td><td>Open <em>Dependencies</em> to see shared packages and how many boxes use each one.</td><td><code>stainless-store deps</code></td></tr>
+          <tr><td>Put away</td><td>Select an app, choose <em>Put away</em>; the app is packed into a bundle and its active files removed.</td><td><code>stainless-store put-away BOX</code></td></tr>
+          <tr><td>Verify a bundle</td><td>Open <em>Bundles</em>, select a bundle and press <em>Verify</em>; the result shows pass or the failing file.</td><td><code>stainless-store verify BUNDLE</code></td></tr>
+          <tr><td>Restore</td><td>Open <em>Bundles</em>, select a bundle and press <em>Restore</em>; the box and its dependencies are rebuilt offline.</td><td><code>stainless-store restore BUNDLE</code></td></tr>
+          <tr><td>Remove</td><td>Select an app and choose <em>Remove</em>; a confirmation explains that shared dependencies stay while another box uses them.</td><td><code>stainless-store remove BOX</code></td></tr>
+          <tr><td>Update</td><td>Select an app and choose <em>Update</em>, then pick the new local artifact.</td><td><code>stainless-store update BOX ARTIFACT</code></td></tr>
+          <tr><td>Update policy</td><td>On the <em>Updates</em> page, choose <em>Manual</em> or <em>Automatic</em>, see pending bundles and apply them when automatic.</td><td><code>stainless-store updates status|mode|auto</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Snapshots and Recovery app</h2>
+    <p>The Snapshots and Recovery app (<code>stainless-snapshots</code>) is the graphical front end for transactions and boot health. Open it with <kbd>Mod+R</kbd> or by running <code>stainless-snapshots</code> from Pelican.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Task</th><th>In the Snapshots and Recovery app</th><th>Terminal equivalent</th></tr></thead>
+        <tbody>
+          <tr><td>Check boot health</td><td>The main window shows boot status, failed boot count, safe mode (with a Clear button) and the current transaction.</td><td><code>stainless-txn status</code>, <code>stainless-txn safe-mode</code></td></tr>
+          <tr><td>Take a snapshot</td><td>Press <em>Begin change</em>, enter a label; when finished press <em>Commit</em>, or <em>Abort</em> to discard.</td><td><code>stainless-txn begin LABEL</code>, <code>commit</code>, <code>abort</code></td></tr>
+          <tr><td>Restore a snapshot</td><td>Pick a transaction from the list and press <em>Restore</em>; a confirmation states that <code>@home</code> is not touched.</td><td><code>stainless-txn restore TXN-ID</code></td></tr>
+          <tr><td>Leave safe mode</td><td>Fix the problem, then press <em>Clear safe mode</em>.</td><td><code>stainless-txn safe-mode clear</code></td></tr>
+          <tr><td>Rollback setting</td><td>A switch reads and writes the <code>automatic_rollback</code> line in the recipe, with an explanation of the default safe-mode behaviour.</td><td>Edit <code>/stainless/config/system.stainless</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Settings app</h2>
+    <p>The Settings app edits the same recipe file shown on the <a href="configuration.html">configuration page</a>, with validation before saving.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Task</th><th>In the Settings app</th><th>Terminal equivalent</th></tr></thead>
+        <tbody>
+          <tr><td>Edit settings</td><td>Change desktop layout, tiling, effects, snapshots and automatic rollback with labelled controls; invalid combinations are shown before saving.</td><td>Edit <code>/stainless/config/system.stainless</code></td></tr>
+          <tr><td>Apply and export</td><td>Press <em>Apply</em> to commit the change inside a transaction, or <em>Export</em> to write the canonical recipe text.</td><td><code>stainless-txn begin/commit</code> around the edit</td></tr>
+          <tr><td>Reimport</td><td>Reload the current state from the recipe file, discarding unsaved edits.</td><td>Reopen <code>system.stainless</code></td></tr>
+          <tr><td>Update mode</td><td>Switch Boxes updates between manual and automatic, independent of automatic rollback.</td><td><code>stainless-store updates mode</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Why both exist</h2>
+    <p>The apps and the command line are peers: the apps make everyday tasks discoverable and avoid typing paths, while the CLI remains the scripting, automation and emergency interface (including when the desktop itself will not start and only a serial or shell console is available). Both operate on the same files under <code>/stainless/config</code>, <code>/stainless/appdata</code> and <code>/stainless/snapshots</code>, so a change made in one is immediately visible in the other.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
+  <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
+  <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
+</footer>
+
+</body>
+</html>

@@ -61,12 +61,16 @@ static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
 static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", col_steel0, "-nf", col_steel2, "-sb", col_ocean, "-sf", col_steel3, NULL };
 static const char *termcmd[]  = { "pelican", NULL };
 static const char *explorercmd[] = { "narwhal", NULL };
+static const char *boxescmd[] = { "stainless-boxes", NULL };
+static const char *snapshotscmd[] = { "stainless-snapshots", NULL };
 
 static const Key keys[] = {
 	/* modifier                     key        function        argument */
 	{ MODKEY,                       XK_Return, spawn,          {.v = termcmd } },
 	{ MODKEY|ShiftMask,             XK_Return, spawn,          {.v = termcmd } },
 	{ MODKEY,                       XK_e,      spawn,          {.v = explorercmd } },
+	{ MODKEY,                       XK_x,      spawn,          {.v = boxescmd } },
+	{ MODKEY,                       XK_r,      spawn,          {.v = snapshotscmd } },
 	{ MODKEY,                       XK_b,      togglebar,      {0} },
 	{ MODKEY,                       XK_j,      focusstack,     {.i = +1 } },
 	{ MODKEY,                       XK_k,      focusstack,     {.i = -1 } },

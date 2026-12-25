@@ -298,5 +298,8 @@ measured.
   packages unless recorded as a decision.
 - A feature is not complete while it is CLI-only. Acceptance criteria for Boxes, transactions,
   recovery and settings include a desktop-app path; GUI test IDs are assigned when the apps land.
-- Status: planned (Phase 2/3 follow-up). The current CLI-only interfaces are understood to be
-  incomplete until these apps exist.
+- Status: in development. The Boxes app (`apps/boxes/boxes.c`, `stainless-boxes`, `Mod+X`) and
+  the Snapshots and Recovery app (`apps/snapshots/snapshots.c`, `stainless-snapshots`, `Mod+R`)
+  are implemented and included in images built from development HEAD with guest smoke tests;
+  they remain UNTESTED until the next green CI run. The Settings app and launcher/menu
+  integration are still planned.

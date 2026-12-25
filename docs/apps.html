@@ -45,6 +45,7 @@
       </div>
       <div class="docs-nav-group">
         <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="desktop-apps.html">Desktop apps</a>
         <a class="docs-nav-link" href="apps.html" aria-current="page">Boxes and apps</a>
       </div>
       <div class="docs-nav-group">
@@ -71,7 +72,7 @@
     <p class="docs-lede">Boxes keep every application in its own separate root, with shared dependencies counted so nothing is removed while another app still needs it. Boxes can be packed into checksummed offline bundles, put away to reclaim space, verified and restored later.</p>
 
     <div class="callout callout-note">
-      <p><strong>Status:</strong> the store and its guest selftests were added after the current verified baseline and are marked untested in the repository ledger until the next green CI run. The command is installed in images built from the repository as <code>/usr/local/bin/stainless-store</code>. There is no graphical store app yet; a Boxes desktop app is required by design rule D-018, so all of these actions are intended to work without the terminal once it lands. Meanwhile use Pelican.</p>
+      <p><strong>Status:</strong> the store and its guest selftests were added after the current verified baseline and are marked untested in the repository ledger until the next green CI run. The command is installed in images built from the repository as <code>/usr/local/bin/stainless-store</code>. A graphical <a href="desktop-apps.html">Boxes app</a> (<code>stainless-boxes</code>, <kbd>Mod+X</kbd>) is now included in development images and awaiting CI; it exposes the same operations below.</p>
     </div>
 
     <h2>Where the store lives</h2>
