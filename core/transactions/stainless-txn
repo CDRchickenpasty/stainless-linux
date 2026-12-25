@@ -1,0 +1,293 @@
+#!/bin/sh
+# Stainless Linux · Phase 2 transaction service CLI.
+#
+# Committed changes are transactional: `begin` takes a read-only Btrfs
+# snapshot pair of @config and @appdata before any change, `commit` records
+# a generation manifest and journal entry, and `restore` returns both
+# subvolumes to that snapshot. User documents in @home are outside the
+# snapshot pair and survive a restore.
+#
+# Snapshots, manifests, the journal and boot-health state live in the
+# persistent @snapshots subvolume mounted at /stainless/snapshots, so they
+# are never part of the state being rolled back.
+set -eu
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+SNAP_ROOT=/stainless/snapshots
+STATE_DIR=$SNAP_ROOT/state
+STATE=$STATE_DIR/boot-health
+TXN_DIR=$SNAP_ROOT/transactions
+JOURNAL=$STATE_DIR/journal.log
+SEQ_FILE=$STATE_DIR/sequence
+PENDING=$STATE_DIR/pending
+CONFIG=/stainless/config
+APPDATA=/stainless/appdata
+
+die() { echo "stainless-txn: $*" >&2; exit 1; }
+
+ensure_dirs() {
+  mkdir -p "$STATE_DIR" "$TXN_DIR"
+  [ -f "$SEQ_FILE" ] || echo 0 > "$SEQ_FILE"
+}
+
+load_state() {
+  attempts=0
+  failed_boots=0
+  status=healthy
+  safe_mode=0
+  current_txn=none
+  last_good_txn=none
+  auto_rolled_back=0
+  if [ -f "$STATE" ]; then
+    # shellcheck disable=SC1090
+    . "$STATE"
+  fi
+  : "${attempts:=0}"
+  : "${failed_boots:=0}"
+  : "${status:=healthy}"
+  : "${safe_mode:=0}"
+  : "${current_txn:=none}"
+  : "${last_good_txn:=none}"
+  : "${auto_rolled_back:=0}"
+}
+
+save_state() {
+  tmp="$STATE.tmp.$$"
+  {
+    echo "attempts=$attempts"
+    echo "failed_boots=$failed_boots"
+    echo "status=$status"
+    echo "safe_mode=$safe_mode"
+    echo "current_txn=$current_txn"
+    echo "last_good_txn=$last_good_txn"
+    echo "auto_rolled_back=$auto_rolled_back"
+  } > "$tmp"
+  mv "$tmp" "$STATE"
+  sync
+}
+
+journal() {
+  ts=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)
+  printf '%s %s %s %s\n' "$ts" "$1" "$2" "${3:-}" >> "$JOURNAL"
+}
+
+next_id() {
+  seq=$(cat "$SEQ_FILE" 2>/dev/null || echo 0)
+  case "$seq" in ''|*[!0-9]*) seq=0 ;; esac
+  seq=$((seq + 1))
+  echo "$seq" > "$SEQ_FILE"
+  printf 'tx-%04d' "$seq"
+}
+
+clean_text() {
+  printf '%s' "$1" | tr '\n"\\' '   '
+}
+
+create_snapshots() {
+  id=$1
+  dest="$TXN_DIR/$id"
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  if ! btrfs subvolume snapshot -r "$CONFIG" "$dest/config" >/dev/null 2>&1; then
+    rm -rf "$dest"
+    die "failed to snapshot @config into $dest/config"
+  fi
+  if ! btrfs subvolume snapshot -r "$APPDATA" "$dest/appdata" >/dev/null 2>&1; then
+    btrfs subvolume delete "$dest/config" >/dev/null 2>&1 || rm -rf "$dest/config"
+    rm -rf "$dest"
+    die "failed to snapshot @appdata into $dest/appdata"
+  fi
+}
+
+write_manifest() {
+  id=$1
+  label=$2
+  created=$3
+  committed=$4
+  base_gen=$(cat /etc/stainless/generation 2>/dev/null || echo unknown)
+  seed="$base_gen|$id|$label|$created|$committed"
+  gen="g$(printf '%s' "$seed" | sha256sum | cut -c1-12)"
+  {
+    echo "{"
+    echo "  \"schema\": 1,"
+    echo "  \"transaction\": \"$id\","
+    echo "  \"label\": \"$label\","
+    echo "  \"generation\": \"$gen\","
+    echo "  \"base_generation\": \"$base_gen\","
+    echo "  \"status\": \"committed\","
+    echo "  \"created_at_utc\": \"$created\","
+    echo "  \"committed_at_utc\": \"$committed\","
+    echo "  \"snapshots\": {"
+    echo "    \"config\": \"transactions/$id/config\","
+    echo "    \"appdata\": \"transactions/$id/appdata\""
+    echo "  }"
+    echo "}"
+  } > "$TXN_DIR/$id/manifest.json"
+}
+
+pending_get() {
+  key=$1
+  [ -f "$PENDING" ] || return 1
+  sed -n "s/^$key=//p" "$PENDING" | head -n 1
+}
+
+clear_dir() {
+  dir=$1
+  [ -d "$dir" ] || return 0
+  for p in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
+    [ -e "$p" ] || [ -L "$p" ] || continue
+    rm -rf "$p"
+  done
+}
+
+restore_pair() {
+  id=$1
+  [ -d "$TXN_DIR/$id/config" ] || die "snapshot config missing for $id"
+  [ -d "$TXN_DIR/$id/appdata" ] || die "snapshot appdata missing for $id"
+  clear_dir "$CONFIG"
+  cp -a "$TXN_DIR/$id/config/." "$CONFIG/"
+  clear_dir "$APPDATA"
+  cp -a "$TXN_DIR/$id/appdata/." "$APPDATA/"
+  sync
+}
+
+usage() {
+  cat <<'EOF'
+usage: stainless-txn <command> [args]
+
+  begin <label>      snapshot @config and @appdata before a change; prints txn id
+  commit [label]     commit the pending transaction and write its manifest
+  abort              discard the pending transaction and its snapshots
+  restore <txn-id>   restore @config and @appdata from a snapshot (preserves @home)
+  status             show boot-health, current transaction and pending change
+  list               list committed transactions
+  mark-healthy       mark the current boot healthy (called after guest tests)
+  safe-mode [clear]  show or clear the safe-mode flag
+EOF
+}
+
+cmd=${1:-}
+shift 2>/dev/null || true
+
+case "$cmd" in
+  init)
+    ensure_dirs
+    load_state
+    save_state
+    ;;
+  begin)
+    label=$(clean_text "${1:-transaction}")
+    ensure_dirs
+    load_state
+    if [ -f "$PENDING" ]; then
+      die "a pending transaction already exists: $(pending_get id 2>/dev/null || true)"
+    fi
+    id=$(next_id)
+    create_snapshots "$id"
+    created=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)
+    {
+      echo "id=$id"
+      echo "label=$label"
+      echo "created_at_utc=$created"
+    } > "$PENDING"
+    journal begin "$id" "$label"
+    sync
+    echo "$id"
+    ;;
+  commit)
+    ensure_dirs
+    load_state
+    [ -f "$PENDING" ] || die "no pending transaction (run 'stainless-txn begin <label>' first)"
+    id=$(pending_get id)
+    label=$(clean_text "${1:-$(pending_get label)}")
+    created=$(pending_get created_at_utc)
+    committed=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)
+    write_manifest "$id" "$label" "$created" "$committed"
+    rm -f "$PENDING"
+    current_txn=$id
+    save_state
+    journal commit "$id" "$label"
+    echo "$id"
+    ;;
+  abort)
+    ensure_dirs
+    [ -f "$PENDING" ] || die "no pending transaction"
+    id=$(pending_get id)
+    if [ -d "$TXN_DIR/$id/config" ]; then
+      btrfs subvolume delete "$TXN_DIR/$id/config" >/dev/null 2>&1 || rm -rf "$TXN_DIR/$id/config"
+    fi
+    if [ -d "$TXN_DIR/$id/appdata" ]; then
+      btrfs subvolume delete "$TXN_DIR/$id/appdata" >/dev/null 2>&1 || rm -rf "$TXN_DIR/$id/appdata"
+    fi
+    rm -rf "$TXN_DIR/$id"
+    rm -f "$PENDING"
+    journal abort "$id" ""
+    echo "aborted $id"
+    ;;
+  restore)
+    [ -n "${1:-}" ] || die "usage: stainless-txn restore <txn-id>"
+    id=$1
+    ensure_dirs
+    load_state
+    [ -f "$TXN_DIR/$id/manifest.json" ] || die "unknown transaction: $id"
+    restore_pair "$id"
+    current_txn=$id
+    last_good_txn=$id
+    safe_mode=0
+    failed_boots=0
+    save_state
+    journal restore "$id" ""
+    echo "restored $id"
+    ;;
+  status)
+    ensure_dirs
+    load_state
+    printf 'attempts=%s failed_boots=%s status=%s safe_mode=%s current_txn=%s last_good_txn=%s auto_rolled_back=%s\n' \
+      "$attempts" "$failed_boots" "$status" "$safe_mode" "$current_txn" "$last_good_txn" "$auto_rolled_back"
+    if [ -f "$PENDING" ]; then
+      echo "pending=$(pending_get id) label=$(pending_get label)"
+    fi
+    ;;
+  list)
+    ensure_dirs
+    found=0
+    for m in "$TXN_DIR"/tx-*/manifest.json; do
+      [ -f "$m" ] || continue
+      found=1
+      id=$(sed -n 's/^  "transaction": "\(.*\)",$/\1/p' "$m" | head -n 1)
+      label=$(sed -n 's/^  "label": "\(.*\)",$/\1/p' "$m" | head -n 1)
+      echo "$id $label"
+    done
+    [ "$found" = 1 ] || echo "no transactions"
+    ;;
+  mark-healthy)
+    ensure_dirs
+    load_state
+    status=healthy
+    failed_boots=0
+    auto_rolled_back=0
+    save_state
+    echo "healthy"
+    ;;
+  safe-mode)
+    ensure_dirs
+    load_state
+    if [ "${1:-}" = "clear" ]; then
+      safe_mode=0
+      failed_boots=0
+      save_state
+      echo "cleared"
+    else
+      echo "$safe_mode"
+    fi
+    ;;
+  ""|-h|--help|help)
+    usage
+    [ -n "$cmd" ] || exit 2
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

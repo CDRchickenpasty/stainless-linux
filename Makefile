@@ -34,7 +34,10 @@ help:
 	@echo "  make phase1-persist Two-boot persistence test (config token survives reboot)"
 	@echo "  make phase1-negative Corrupted root/truncated disk rejection test"
 	@echo ""
-	@echo "Not implemented yet (fail explicitly): kernel usb recovery-test bench release"
+	@echo "Phase 2 (transactions and recovery)"
+	@echo "  make recovery-test   Failed-boot safe mode (BIOS) + opt-in auto rollback (UEFI)"
+	@echo ""
+	@echo "Not implemented yet (fail explicitly): kernel usb bench release"
 
 doctor:
 	@$(RUBY) build/doctor.rb
@@ -73,8 +76,8 @@ smoke-uefi: image
 negative-test: image
 	@$(RUBY) tests/images/negative_test.rb --out "$(OUT)" --iso "$(ISO)"
 
-recovery-test:
-	@echo "FAIL: 'recovery-test' is not implemented yet (Phase 2: snapshots/safe mode)."; exit 2
+recovery-test: phase1-disk
+	@$(RUBY) tests/images/phase2_recovery.rb --out "$(OUT)" --disk "$(P1_DISK)"
 
 bench:
 	@echo "FAIL: 'bench' is not implemented yet (no booted baseline to measure)."; exit 2

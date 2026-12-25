@@ -1,12 +1,14 @@
 #!/bin/busybox sh
-# Stainless Linux · Phase 1 initramfs (/init).
-# Loads the embedded module closure, mounts the read-only compressed root
-# and the Btrfs data subvolumes, then hands PID 1 to runit in the new root.
+# Stainless Linux · Phase 1+2 initramfs (/init).
+# Loads the embedded module closure, tracks boot health on the persistent
+# @snapshots subvolume, applies Phase 2 recovery policy (safe mode after two
+# failed boots, or opt-in automatic rollback), mounts the read-only compressed
+# root and the Btrfs data subvolumes, then hands PID 1 to runit in the new root.
 BB=/bin/busybox
 $BB mount -t proc proc /proc
 $BB mount -t sysfs sysfs /sys
 $BB mount -t devtmpfs devtmpfs /dev
-$BB mkdir -p /dev/pts /dev/shm /newroot
+$BB mkdir -p /dev/pts /dev/shm /newroot /snap /restore-config /restore-appdata
 $BB mount -t devpts devpts /dev/pts 2>/dev/null
 $BB mount -t tmpfs tmpfs /dev/shm
 
@@ -21,6 +23,7 @@ DATADEV=/dev/vda4
 FSTYPE=squashfs
 GEN=unknown
 MODE=normal
+SIM_FAIL=0
 for a in $($BB cat /proc/cmdline); do
   case "$a" in
     stainless.root=*) ROOTDEV=${a#*=} ;;
@@ -28,8 +31,116 @@ for a in $($BB cat /proc/cmdline); do
     stainless.rootfstype=*) FSTYPE=${a#*=} ;;
     stainless.generation=*) GEN=${a#*=} ;;
     stainless.mode=*) MODE=${a#*=} ;;
+    stainless.simulate.fail=1) SIM_FAIL=1 ;;
   esac
 done
+
+# --- Phase 2 boot health on persistent @snapshots ---------------------------
+SNAP_OK=0
+if $BB mount -t btrfs -o noatime,subvol=@snapshots "$DATADEV" /snap; then
+  SNAP_OK=1
+else
+  printf 'STAINLESS_SNAPSHOT_MOUNT_FAIL dev=%s\n' "$DATADEV" > /dev/console
+fi
+$BB mkdir -p /snap/state /snap/transactions
+STATE=/snap/state/boot-health
+attempts=0
+failed_boots=0
+status=healthy
+safe_mode=0
+current_txn=none
+last_good_txn=none
+auto_rolled_back=0
+if [ "$SNAP_OK" = 1 ] && [ -f "$STATE" ]; then
+  . "$STATE"
+fi
+: "${attempts:=0}"
+: "${failed_boots:=0}"
+: "${status:=healthy}"
+: "${safe_mode:=0}"
+: "${current_txn:=none}"
+: "${last_good_txn:=none}"
+: "${auto_rolled_back:=0}"
+attempts=$((attempts + 1))
+if [ "$status" = "booting" ]; then
+  failed_boots=$((failed_boots + 1))
+fi
+status=booting
+RECOVERY=0
+if [ "$failed_boots" -ge 2 ]; then
+  RECOVERY=1
+fi
+write_health() {
+  if [ "$SNAP_OK" = 1 ]; then
+    {
+      echo "attempts=$attempts"
+      echo "failed_boots=$failed_boots"
+      echo "status=$status"
+      echo "safe_mode=$safe_mode"
+      echo "current_txn=$current_txn"
+      echo "last_good_txn=$last_good_txn"
+      echo "auto_rolled_back=$auto_rolled_back"
+    } > "$STATE"
+    $BB sync
+  fi
+}
+printf 'STAINLESS_BOOT_HEALTH attempts=%s failed_boots=%s recovery=%s mode=%s\n' \
+  "$attempts" "$failed_boots" "$RECOVERY" "$MODE" > /dev/console
+
+if [ "$SIM_FAIL" = 1 ]; then
+  write_health
+  printf 'STAINLESS_SIMULATED_FAIL attempts=%s failed_boots=%s status=booting\n' \
+    "$attempts" "$failed_boots" > /dev/console
+  $BB sync
+  $BB reboot -f
+  while true; do $BB sleep 1; done
+fi
+
+clear_dir() {
+  for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    [ -e "$p" ] || [ -L "$p" ] || continue
+    $BB rm -rf "$p"
+  done
+}
+
+if [ "$RECOVERY" = 1 ] && [ "$SNAP_OK" = 1 ]; then
+  RECOVERY_FAILED=$failed_boots
+  AUTO=0
+  if $BB mount -t btrfs -o noatime,subvol=@config "$DATADEV" /restore-config 2>/dev/null; then
+    if $BB grep -Eq '^  automatic_rollback true$' /restore-config/system.stainless 2>/dev/null; then
+      AUTO=1
+    fi
+    $BB umount /restore-config
+  fi
+  if [ "$AUTO" = 1 ] && [ "$current_txn" != "none" ] \
+     && [ -d "/snap/transactions/$current_txn/config" ] \
+     && [ -d "/snap/transactions/$current_txn/appdata" ]; then
+    if $BB mount -t btrfs -o noatime,subvol=@config "$DATADEV" /restore-config \
+       && $BB mount -t btrfs -o noatime,subvol=@appdata "$DATADEV" /restore-appdata; then
+      clear_dir /restore-config
+      $BB cp -a "/snap/transactions/$current_txn/config/." /restore-config/
+      clear_dir /restore-appdata
+      $BB cp -a "/snap/transactions/$current_txn/appdata/." /restore-appdata/
+      $BB umount /restore-appdata
+      $BB umount /restore-config
+      failed_boots=0
+      safe_mode=0
+      auto_rolled_back=1
+      last_good_txn=$current_txn
+      printf 'auto-rollback %s failed_boots=%s\n' "$current_txn" "$RECOVERY_FAILED" >> /snap/state/journal.log
+      printf 'STAINLESS_AUTO_ROLLBACK active=1 txn=%s failed_boots=%s\n' \
+        "$current_txn" "$RECOVERY_FAILED" > /dev/console
+      printf 'STAINLESS_SAFE_MODE active=0\n' > /dev/console
+    else
+      safe_mode=1
+      printf 'STAINLESS_SAFE_MODE active=1 failed_boots=%s\n' "$RECOVERY_FAILED" > /dev/console
+    fi
+  else
+    safe_mode=1
+    printf 'STAINLESS_SAFE_MODE active=1 failed_boots=%s\n' "$RECOVERY_FAILED" > /dev/console
+  fi
+fi
+write_health
 
 if ! $BB mount -t "$FSTYPE" -o ro "$ROOTDEV" /newroot; then
   printf 'STAINLESS_ROOT_FAIL fstype=%s dev=%s generation=%s\n' "$FSTYPE" "$ROOTDEV" "$GEN" > /dev/console
@@ -61,6 +172,13 @@ if ! $BB mount -t btrfs -o noatime,subvol=@appdata "$DATADEV" /newroot/stainless
 fi
 if ! $BB mount -t btrfs -o noatime,subvol=@home "$DATADEV" /newroot/home; then
   printf 'STAINLESS_DATA_FAIL subvol=@home dev=%s\n' "$DATADEV" > /dev/console
+fi
+$BB mkdir -p /newroot/stainless/snapshots
+if [ "$SNAP_OK" = 1 ]; then
+  if ! $BB mount --move /snap /newroot/stainless/snapshots; then
+    $BB mount -t btrfs -o noatime,subvol=@snapshots "$DATADEV" /newroot/stainless/snapshots \
+      || printf 'STAINLESS_DATA_FAIL subvol=@snapshots dev=%s\n' "$DATADEV" > /dev/console
+  fi
 fi
 
 $BB mount --move /proc /newroot/proc

@@ -28,6 +28,28 @@ while [ ! -f /run/stainless-ready ] && [ "$i" -lt 1800 ]; do
   i=$((i + 1))
 done
 
+# --- Phase 2 recovery state (set by the initramfs before this boot) -----------
+state_get() {
+  sed -n "s/^$1=//p" /stainless/snapshots/state/boot-health 2>/dev/null | head -n 1
+}
+if [ "$(state_get auto_rolled_back)" = "1" ]; then
+  if [ "$(cat /stainless/config/rollback-probe 2>/dev/null)" = "good" ] \
+     && [ "$(cat /stainless/appdata/rollback-probe 2>/dev/null)" = "good-app" ] \
+     && [ ! -e /stainless/config/system.stainless ]; then
+    ok recovery_auto_rollback
+  else
+    bad recovery_auto_rollback "automatic rollback did not restore the snapshot pair"
+  fi
+fi
+if [ "$(state_get safe_mode)" = "1" ]; then
+  if [ "$(cat /stainless/config/rollback-probe 2>/dev/null)" = "bad" ]; then
+    ok recovery_safe_mode
+    ok recovery_safe_mode_preserved
+  else
+    bad recovery_safe_mode "safe mode changed config before manual restore"
+  fi
+fi
+
 # --- core session checks -----------------------------------------------------
 if xdpyinfo >/dev/null 2>&1; then ok x11; else bad x11 "xdpyinfo failed"; fi
 if xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then ok wm; else bad wm "no EWMH check window"; fi
@@ -177,6 +199,56 @@ else
   bad data_writable "home/appdata write failed"
 fi
 
+# --- Phase 2 transactions: snapshot, manifest, restore, sentinel -------------
+TXN=/usr/local/bin/stainless-txn
+if [ -x "$TXN" ]; then
+  rm -f /stainless/config/txn-extra /stainless/appdata/txn-extra
+  printf 'good\n' > /stainless/config/rollback-probe
+  printf 'good-app\n' > /stainless/appdata/rollback-probe
+  printf 'sentinel-keep\n' > /home/stainless/recovery-sentinel.txt
+  TID=$($TXN begin selftest-transaction 2>/dev/null || true)
+  printf 'bad\n' > /stainless/config/rollback-probe
+  printf 'bad-app\n' > /stainless/appdata/rollback-probe
+  printf 'after\n' > /stainless/config/txn-extra
+  printf 'after-app\n' > /stainless/appdata/txn-extra
+  $TXN commit selftest-transaction >/dev/null 2>&1 || true
+  SDIR=/stainless/snapshots/transactions/$TID
+  if [ -n "$TID" ] && [ -f "$SDIR/config/rollback-probe" ] \
+     && [ "$(cat "$SDIR/config/rollback-probe" 2>/dev/null)" = "good" ] \
+     && [ "$(cat "$SDIR/appdata/rollback-probe" 2>/dev/null)" = "good-app" ] \
+     && [ ! -e "$SDIR/config/txn-extra" ] && [ ! -e "$SDIR/appdata/txn-extra" ]; then
+    ok recovery_snapshot_pair
+  else
+    bad recovery_snapshot_pair "id=$TID snapshot did not capture pre-change state"
+  fi
+  if [ -n "$TID" ] && [ -f "$SDIR/manifest.json" ] \
+     && grep -q '"status": "committed"' "$SDIR/manifest.json" \
+     && grep -q "\"transaction\": \"$TID\"" "$SDIR/manifest.json" \
+     && grep -q "commit $TID" /stainless/snapshots/state/journal.log; then
+    ok recovery_manifest
+  else
+    bad recovery_manifest "manifest/journal missing for id=$TID"
+  fi
+  if [ -n "$TID" ] && $TXN restore "$TID" >/dev/null 2>&1 \
+     && [ "$(cat /stainless/config/rollback-probe 2>/dev/null)" = "good" ] \
+     && [ "$(cat /stainless/appdata/rollback-probe 2>/dev/null)" = "good-app" ] \
+     && [ ! -e /stainless/config/txn-extra ] && [ ! -e /stainless/appdata/txn-extra ]; then
+    ok recovery_restore
+  else
+    bad recovery_restore "restore did not revert config/appdata"
+  fi
+  if [ "$(cat /home/stainless/recovery-sentinel.txt 2>/dev/null)" = "sentinel-keep" ]; then
+    ok recovery_sentinel
+  else
+    bad recovery_sentinel "sentinel document was not preserved"
+  fi
+else
+  bad recovery_snapshot_pair "stainless-txn CLI missing"
+  bad recovery_manifest "stainless-txn CLI missing"
+  bad recovery_restore "stainless-txn CLI missing"
+  bad recovery_sentinel "stainless-txn CLI missing"
+fi
+
 # --- persistent configuration across reboot ----------------------------------
 TOKEN=stainless-persist-ok-1
 if [ -f /stainless/config/persist-token ]; then
@@ -188,5 +260,8 @@ else
   log "STAINLESS_PERSIST mode=write token=$TOKEN"
 fi
 
+if [ "$FAIL" = 0 ] && [ -x "$TXN" ]; then
+  $TXN mark-healthy >/dev/null 2>&1 || true
+fi
 log "STAINLESS_TESTS_DONE pass=$PASS fail=$FAIL"
 exec /bin/busybox sleep 86400

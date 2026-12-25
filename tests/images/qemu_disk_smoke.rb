@@ -16,7 +16,7 @@ require "json"
 require "optparse"
 
 opts = { firmware: "bios", disk: nil, out: "out", timeout: 420, memory: 1024, boots: 1,
-         extra: [], require_boot2: [], report: nil }
+         extra: [], require_boot2: [], report: nil, persist_mode: nil }
 OptionParser.new do |o|
   o.on("--firmware FW", %w[bios uefi]) { |v| opts[:firmware] = v }
   o.on("--disk PATH") { |v| opts[:disk] = v }
@@ -25,6 +25,7 @@ OptionParser.new do |o|
   o.on("--memory MB", Integer) { |v| opts[:memory] = v }
   o.on("--boots N", Integer) { |v| opts[:boots] = v }
   o.on("--report PATH") { |v| opts[:report] = v }
+  o.on("--persist-mode MODE", %w[write verify any none]) { |v| opts[:persist_mode] = v }
   o.on("--extra-require REGEX") { |v| opts[:extra] << Regexp.new(v) }
   o.on("--require-boot2 REGEX") { |v| opts[:require_boot2] << Regexp.new(v) }
 end.parse!
@@ -99,15 +100,26 @@ opts[:boots].times do |i|
 
   markers = [
     { "id" => "root_mounted", "regex" => Regexp.new("STAINLESS_ROOT_MOUNTED fstype=#{Regexp.escape(root_fstype)} dev=/dev/vda3 generation=#{Regexp.escape(gen)} ro=1") },
-    { "id" => "storage", "regex" => Regexp.new("STAINLESS_STORAGE generation=#{Regexp.escape(gen)} root_dev=/dev/vda3 root_fstype=#{Regexp.escape(root_fstype)} root_ro=1 data_fstype=btrfs subvols=@config,@appdata,@home") },
+    { "id" => "storage", "regex" => Regexp.new("STAINLESS_STORAGE generation=#{Regexp.escape(gen)} root_dev=/dev/vda3 root_fstype=#{Regexp.escape(root_fstype)} root_ro=1 data_fstype=btrfs subvols=@config,@appdata,@home,@snapshots") },
     { "id" => "session_ready", "regex" => Regexp.new("STAINLESS_SESSION_READY display=:0 wm=\\S+ shell=fish audio=pipewire network=ipv4 generation=#{Regexp.escape(gen)}") },
     { "id" => "mem", "regex" => /STAINLESS_MEM total_kb=\d+ available_kb=\d+ used_kb=\d+/ },
     { "id" => "tests_done", "regex" => /STAINLESS_TESTS_DONE pass=\d+ fail=0/ }
   ]
-  if boot_no == 1
+  case opts[:persist_mode]
+  when "none"
+    nil
+  when "any"
+    markers << { "id" => "persist_any", "regex" => /STAINLESS_PERSIST mode=(?:write|verify) token=stainless-persist-ok-1/ }
+  when "write"
     markers << { "id" => "persist_write", "regex" => /STAINLESS_PERSIST mode=write token=stainless-persist-ok-1/ }
-  else
+  when "verify"
     markers << { "id" => "persist_verify", "regex" => /STAINLESS_PERSIST mode=verify token=stainless-persist-ok-1/ }
+  else
+    if boot_no == 1
+      markers << { "id" => "persist_write", "regex" => /STAINLESS_PERSIST mode=write token=stainless-persist-ok-1/ }
+    else
+      markers << { "id" => "persist_verify", "regex" => /STAINLESS_PERSIST mode=verify token=stainless-persist-ok-1/ }
+    end
   end
   (opts[:extra] + (boot_no > 1 ? opts[:require_boot2] : [])).each_with_index do |re, k|
     markers << { "id" => "extra_#{boot_no}_#{k + 1}", "regex" => re }

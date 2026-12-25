@@ -45,15 +45,24 @@ ROOTDEV=
 ROOTFST=
 ROOTRO=0
 DATAFST=
-SUBS=
+HAS_CONFIG=0
+HAS_APPDATA=0
+HAS_HOME=0
+HAS_SNAPSHOTS=0
 while read -r dev mp fst opts rest; do
   case "$mp" in
     "/") ROOTDEV="$dev"; ROOTFST="$fst"; case ",$opts," in *,ro,*) ROOTRO=1 ;; esac ;;
-    "/stainless/config") DATAFST="$fst"; SUBS="$SUBS,@config" ;;
-    "/stainless/appdata") SUBS="$SUBS,@appdata" ;;
-    "/home") SUBS="$SUBS,@home" ;;
+    "/stainless/config") DATAFST="$fst"; HAS_CONFIG=1 ;;
+    "/stainless/appdata") HAS_APPDATA=1 ;;
+    "/stainless/snapshots") HAS_SNAPSHOTS=1 ;;
+    "/home") HAS_HOME=1 ;;
   esac
 done < /proc/mounts
+SUBS=
+[ "$HAS_CONFIG" = 1 ] && SUBS="$SUBS,@config"
+[ "$HAS_APPDATA" = 1 ] && SUBS="$SUBS,@appdata"
+[ "$HAS_HOME" = 1 ] && SUBS="$SUBS,@home"
+[ "$HAS_SNAPSHOTS" = 1 ] && SUBS="$SUBS,@snapshots"
 SUBS=${SUBS#,}
 printf 'STAINLESS_STORAGE generation=%s root_dev=%s root_fstype=%s root_ro=%s data_fstype=%s subvols=%s\n' \
   "$GEN" "$ROOTDEV" "$ROOTFST" "$ROOTRO" "${DATAFST:-none}" "${SUBS:-none}"

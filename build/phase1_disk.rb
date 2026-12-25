@@ -75,7 +75,8 @@ def overlay_rootfs(m, gen)
     "boot/phase1/stainless-run" => ["usr/local/bin/stainless-run", 0o755],
     "boot/phase1/selftest.sh" => ["usr/local/bin/stainless-selftest", 0o755],
     "boot/phase1/udhcpc.script" => ["etc/stainless/udhcpc.script", 0o755],
-    "boot/phase1/xorg.conf" => ["etc/stainless/xorg.conf", 0o644]
+    "boot/phase1/xorg.conf" => ["etc/stainless/xorg.conf", 0o644],
+    "core/transactions/stainless-txn" => ["usr/local/bin/stainless-txn", 0o755]
   }
   scripts.each do |src, (dest, mode)|
     run!(NAME, root_cmd("install", "-D", "-m", format("%04o", mode), File.join(ROOT, src), File.join(ROOTFS, dest)))
@@ -93,12 +94,12 @@ def overlay_rootfs(m, gen)
   die "runsvdir not found in rootfs" unless runsvdir
   install_text("/sbin/stainless-init", "#!/bin/sh\nexec #{runsvdir} /run/service\n", 0o755)
 
-  %w[/stainless/config /stainless/appdata /home /tmp /run /var/log /var/tmp /var/lib/dbus].each do |d|
+  %w[/stainless/config /stainless/appdata /stainless/snapshots /home /tmp /run /var/log /var/tmp /var/lib/dbus].each do |d|
     run!(NAME, root_cmd("install", "-d", "-m", "0755", File.join(ROOTFS, d)))
   end
 
   install_text("/etc/stainless/generation", "#{gen}\n", 0o644)
-  subvols = ["@config", "@appdata", "@home"]
+  subvols = ["@config", "@appdata", "@home", "@snapshots"]
   manifest = {
     "schema" => 2,
     "generation" => gen,
@@ -111,7 +112,8 @@ def overlay_rootfs(m, gen)
     "root" => { "fstype" => ENV.fetch("ROOT_FS", "squashfs"), "codec_args" => ENV.fetch("ROOT_ARGS", "-comp zstd -Xcompression-level 15"),
                 "partition_mib" => ROOT_PART_MIB, "headroom_budget_bytes" => MIN_ROOT_HEADROOM },
     "subvolumes" => subvols,
-    "mounts" => { "@config" => "/stainless/config", "@appdata" => "/stainless/appdata", "@home" => "/home" },
+    "mounts" => { "@config" => "/stainless/config", "@appdata" => "/stainless/appdata",
+                  "@home" => "/home", "@snapshots" => "/stainless/snapshots" },
     "desktop" => { "wm" => "dwm", "terminal" => "pelican", "explorer" => "narwhal", "shell" => "fish", "audio" => "pipewire+wireplumber" }
   }
   install_text("/etc/stainless/manifest.json", JSON.pretty_generate(manifest) + "\n", 0o644)
@@ -269,17 +271,18 @@ def build_data_image(m)
     die "could not loop-mount Btrfs image on this host (needed to create subvolumes)"
   end
   begin
-    %w[@config @appdata @home].each { |sv| run!(NAME, root_cmd("btrfs", "subvolume", "create", File.join(mnt, sv))) }
+    %w[@config @appdata @home @snapshots].each { |sv| run!(NAME, root_cmd("btrfs", "subvolume", "create", File.join(mnt, sv))) }
     run!(NAME, root_cmd("chown", "#{uid}:#{gid}", File.join(mnt, "@home")))
     run!(NAME, root_cmd("chown", "0:#{gid}", File.join(mnt, "@appdata")))
     run!(NAME, root_cmd("chmod", "0775", File.join(mnt, "@appdata")))
     run!(NAME, root_cmd("chmod", "0755", File.join(mnt, "@config")))
+    run!(NAME, root_cmd("chmod", "0755", File.join(mnt, "@snapshots")))
     run!(NAME, root_cmd("sync"))
   ensure
     system(*root_cmd("umount", mnt), out: File::NULL, err: File::NULL)
   end
-  log(NAME, "btrfs data image: #{File.size(DATA_IMG)} bytes, subvolumes @config @appdata @home (uid=#{uid} gid=#{gid})")
-  { "bytes" => File.size(DATA_IMG), "sha256" => sha256(DATA_IMG), "subvolumes" => ["@config", "@appdata", "@home"],
+  log(NAME, "btrfs data image: #{File.size(DATA_IMG)} bytes, subvolumes @config @appdata @home @snapshots (uid=#{uid} gid=#{gid})")
+  { "bytes" => File.size(DATA_IMG), "sha256" => sha256(DATA_IMG), "subvolumes" => ["@config", "@appdata", "@home", "@snapshots"],
     "uid" => uid, "gid" => gid }
 end
 
@@ -366,6 +369,7 @@ def fresh?
   inputs = [MANIFEST, File.join(ROOT, "build/lock.yml"), __FILE__, File.join(ROOT, "build/desktop.rb"),
             limine_stage + "/install.ok"]
   inputs += Dir[File.join(ROOT, "boot/phase1/**/*")].select { |p| File.file?(p) }
+  inputs += Dir[File.join(ROOT, "core/transactions/**/*")].select { |p| File.file?(p) }
   inputs += Dir[File.join(OUT, "stage/desktop/bin/*")].select { |p| File.file?(p) }
   inputs.all? { |f| File.mtime(f) <= File.mtime(DISK_IMG) }
 end

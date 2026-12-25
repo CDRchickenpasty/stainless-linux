@@ -219,3 +219,27 @@ an on-demand supervisor and audio-session regression tests). Proposed test ID **
 audio readiness still passes and measure idle RAM under the 60 s settle protocol. Priority
 tension: RAM (#1) vs audio compatibility (#3) — keep the stack decision 50 unchanged until
 measured.
+
+## D-016 · Phase 2 transaction store, boot health and recovery policy
+- Snapshots, manifests, the journal and boot-health state live in a new persistent Btrfs
+  subvolume `@snapshots` mounted at `/stainless/snapshots`, so transaction state is never part
+  of the data being restored. @config and @appdata remain the only snapshot-target subvolumes;
+  @home is deliberately outside the pair so user documents (sentinel) survive a restore.
+- `stainless-txn begin <label>` creates read-only Btrfs snapshots of @config and @appdata before
+  the change (`transactions/<txn-id>/{config,appdata}`); `commit` writes a generation manifest
+  (base generation + deterministic transaction generation) and journal entry, and records the
+  transaction as `current_txn`. `restore <txn-id>` returns both subvolumes to the snapshot and
+  keeps the snapshot; `abort` discards a pending pair.
+- Boot health is tracked in `@snapshots/state/boot-health`. Each boot marks `status=booting`;
+  a prior `booting` status counts as a failed boot. The guest selftest marks the boot healthy
+  only after all in-guest tests pass. Two consecutive failed boots trigger recovery on the next
+  boot: safe mode by default, or automatic rollback when the recipe sets
+  `automatic_rollback true` (off by default; independent switch). Safe mode persists until
+  `stainless-txn safe-mode clear` or a manual restore; automatic rollback restores the
+  `current_txn` snapshot pair and is recorded as `auto_rolled_back=1`.
+- Rootfs additions are one small shell CLI and no packages; the root image remains inside the
+  reserved Phase 2+3 headroom budget (D-013) and `make phase1-budget` still enforces it.
+- Test coverage: guest selftest on every boot exercises snapshot pair/manifest/restore/sentinel
+  (T-P2-01..03); `make recovery-test` drives QEMU failed-boot simulation via the Limine cmdline
+  `stainless.simulate.fail=1` and verifies safe mode on BIOS (T-P2-04) and opt-in automatic
+  rollback on UEFI (T-P2-05), reporting to `out/reports/tests/phase2-recovery.json` (T-P2-06).

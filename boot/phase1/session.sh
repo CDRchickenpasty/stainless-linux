@@ -30,4 +30,7 @@ pipewire > "$XDG_RUNTIME_DIR/pipewire.log" 2>&1 &
 sleep 1
 wireplumber > "$XDG_RUNTIME_DIR/wireplumber.log" 2>&1 &
 xsetroot -name "Stainless Linux" 2>/dev/null || true
+if grep -q '^safe_mode=1$' /stainless/snapshots/state/boot-health 2>/dev/null; then
+  xsetroot -name "Stainless Linux — safe mode" 2>/dev/null || true
+fi
 exec dwm > "$XDG_RUNTIME_DIR/dwm.log" 2>&1

@@ -69,6 +69,12 @@ not CI-verified (see progress.md rule).
 | T-P1-17 | Firefox ESR WebGL/video playback under disabled GLX/DRI | UNTESTED | — |
 | T-P1-18 | optional gaming Box compatibility under disabled GLX/DRI | UNTESTED | — |
 | T-P1-19 | PipeWire/WirePlumber on-demand start idle-RAM reduction test (19,920 kB idle on 85f0847) | UNTESTED | — |
+| T-P2-01 | transaction begin/commit takes read-only Btrfs snapshot pair of @config and @appdata before the change | UNTESTED | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_snapshot_pair`) |
+| T-P2-02 | generation manifest and journal record each committed transaction | UNTESTED | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_manifest`) |
+| T-P2-03 | manual restore reverts @config/@appdata to a snapshot and preserves a sentinel document in @home | UNTESTED | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_restore`, `recovery_sentinel`) |
+| T-P2-04 | two consecutive failed boots enter safe mode; automatic rollback stays off by default | UNTESTED | out/reports/tests/phase2-recovery.json (`safe_mode_after_two_failed_boots`) |
+| T-P2-05 | opt-in automatic_rollback restores the snapshot pair after two failed boots | UNTESTED | out/reports/tests/phase2-recovery.json (`auto_rollback_after_two_failed_boots`) |
+| T-P2-06 | recovery-test target runs QEMU BIOS safe-mode and UEFI auto-rollback scenarios | UNTESTED | out/reports/tests/phase2-recovery.json |
 
 | # | Decision (binding) | Component(s) | Acceptance criteria / test IDs | Status | Evidence |
 |---|---|---|---|---|---|

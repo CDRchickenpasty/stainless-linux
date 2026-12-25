@@ -99,11 +99,15 @@ jobs:
         run: make phase1-persist
       - name: Phase 1 corrupted image rejection
         run: make phase1-negative
+      - name: Phase 2 recovery test (failed boots, safe mode, auto rollback)
+        run: make recovery-test
       - name: Show reports
         if: always()
         run: |
           cat out/reports/artifacts-phase1.json || true
           cat out/reports/desktop-build.json || true
+          echo "===== phase2 recovery report"
+          cat out/reports/tests/phase2-recovery.json 2>/dev/null || true
           grep -h '"result"\|"result_reason"\|"test_id"' out/reports/tests/phase1-*.json 2>/dev/null || true
           echo "===== reverse-dependency diagnostics"
           head -n 100 out/reports/phase1-rdepends.txt 2>/dev/null || true
