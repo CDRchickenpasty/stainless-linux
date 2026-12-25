@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Configuration · Stainless Linux docs</title>
+  <meta name="description" content="Configuring Stainless Linux: the strict system recipe file, its keys and defaults, editing safely, and persistent storage locations.">
+  <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css?v=4">
+</head>
+<body class="docs-body">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="frame header-row">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
+    </a>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">Requirements</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">Progress</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decisions</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <nav>
+      <p class="docs-nav-title"><a href="docs.html">Documentation</a></p>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Getting started</p>
+        <a class="docs-nav-link" href="docs.html">Overview</a>
+        <a class="docs-nav-link" href="getting-started.html">Boot and first session</a>
+        <a class="docs-nav-link" href="desktop.html">Using the desktop</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">System</p>
+        <a class="docs-nav-link" href="configuration.html" aria-current="page">Configuration</a>
+        <a class="docs-nav-link" href="recovery.html">Snapshots and recovery</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Help</p>
+        <a class="docs-nav-link" href="troubleshooting.html">Troubleshooting</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Reference</p>
+        <a class="docs-nav-link" href="architecture.html">Architecture</a>
+        <a class="docs-nav-link" href="verification.html">Verification</a>
+        <a class="docs-nav-link" href="build.html">Build guide</a>
+      </div>
+    </nav>
+  </aside>
+
+  <article class="docs-article">
+    <p class="docs-crumb"><a href="./">Home</a> / <a href="docs.html">Docs</a> / Configuration</p>
+    <h1>Configuration</h1>
+    <p class="docs-lede">Stainless Linux keeps its settings in a strict text recipe at <code>/stainless/config/system.stainless</code>. The file is deliberately small and explicit; it is parsed without executing anything.</p>
+
+    <h2>The recipe file</h2>
+    <p>Create <code>/stainless/config/system.stainless</code> (on the persistent <code>@config</code> subvolume). The accepted form is fixed:</p>
+    <pre><code>system "Stainless Linux" do
+  schema 1
+  updates "manual"
+  snapshots true
+  automatic_rollback false
+  desktop do
+    layout "floating"
+    tiling "optional"
+    effects "adaptive"
+  end
+end</code></pre>
+
+    <div class="callout callout-warning">
+      <p><strong>Important:</strong> the boot-time recovery check looks for the exact line <code>  automatic_rollback true</code> (two leading spaces). Keep the indentation exactly as shown above or automatic rollback will not be seen.</p>
+    </div>
+
+    <h2>Keys and defaults</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Key</th><th>Values</th><th>Default</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>schema</code></td><td><code>1</code></td><td>required</td><td>Recipe format version; only schema 1 exists.</td></tr>
+          <tr><td><code>updates</code></td><td><code>"manual"</code> or <code>"automatic"</code></td><td><code>"manual"</code></td><td>Default update policy for applications.</td></tr>
+          <tr><td><code>snapshots</code></td><td><code>true</code> or <code>false</code></td><td><code>true</code></td><td>Declares whether transactions take snapshot pairs.</td></tr>
+          <tr><td><code>automatic_rollback</code></td><td><code>true</code> or <code>false</code></td><td><code>false</code></td><td>Opt-in recovery: after two failed boots, restore the current transaction instead of entering safe mode.</td></tr>
+          <tr><td><code>desktop layout</code></td><td><code>"floating"</code> or <code>"tiling"</code></td><td><code>"floating"</code></td><td>Preferred dwm layout.</td></tr>
+          <tr><td><code>desktop tiling</code></td><td><code>"optional"</code>, <code>"required"</code> or <code>"off"</code></td><td><code>"optional"</code></td><td>Whether tiling can be toggled or is disabled.</td></tr>
+          <tr><td><code>desktop effects</code></td><td><code>"adaptive"</code>, <code>"reduced"</code> or <code>"off"</code></td><td><code>"adaptive"</code></td><td>Effects preference.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The parser accepts only these keys and forms. Unknown keys, wrong types, missing <code>schema</code> or a missing <code>end</code> are errors; nothing is evaluated or included.</p>
+
+    <h2>Edit safely with a transaction</h2>
+    <p>Snapshot configuration and app data before changing anything, and roll back if the change is wrong:</p>
+    <pre><code>stainless-txn begin edit-recipe
+vi /stainless/config/system.stainless
+stainless-txn commit edit-recipe</code></pre>
+    <p>If you do not like the result, restore the snapshot taken before the edit:</p>
+    <pre><code>stainless-txn list
+stainless-txn restore tx-0001</code></pre>
+    <p>See <a href="recovery.html">Snapshots and recovery</a> for the full transaction commands and safe-mode handling.</p>
+
+    <h2>What reads the recipe today</h2>
+    <ul>
+      <li><code>automatic_rollback true</code> is read by the initramfs during recovery after two failed boots.</li>
+      <li>The <code>updates</code> key records the intended default, but the running store currently reads its switch from <code>/stainless/appdata/store/settings</code>; set it with <code>stainless-store updates mode manual|automatic</code>.</li>
+      <li>The <code>desktop</code> keys describe the intended desktop behaviour. Applying settings from the recipe (and exporting the current state back to it) is not wired into a CLI yet.</li>
+      <li><code>snapshots</code> declares the policy; the current transaction tool always takes snapshot pairs when asked.</li>
+    </ul>
+
+    <div class="callout callout-note">
+      <p><strong>Note:</strong> <code>stainless-txn</code> only snapshots <code>@config</code> and <code>@appdata</code>. User documents in <code>@home</code> are not part of the transaction pair and are never rolled back.</p>
+    </div>
+
+    <h2>Persistent folders</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Location</th><th>Use</th></tr></thead>
+        <tbody>
+          <tr><td><code>/stainless/config</code></td><td>System settings such as <code>system.stainless</code>. Snapshotted by transactions.</td></tr>
+          <tr><td><code>/stainless/appdata</code></td><td>Application data and the Boxes store (<code>/stainless/appdata/store</code>). Snapshotted by transactions.</td></tr>
+          <tr><td><code>/home/stainless</code></td><td>Your files. Outside transactions, survives restores and rollbacks.</td></tr>
+          <tr><td><code>/stainless/snapshots</code></td><td>Transaction snapshots, journal and boot health. Do not edit by hand.</td></tr>
+          <tr><td><code>/tmp</code>, <code>/run</code>, <code>/var/log</code>, <code>/var/tmp</code>, <code>/var/lib/dbus</code></td><td>tmpfs scratch; cleared on every boot.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Read-only root</h2>
+    <p>Everything outside the folders above is on a read-only SquashFS image. Editing files under <code>/etc</code> or <code>/usr</code> at runtime fails; put configuration in <code>/stainless/config</code>, apps in Boxes and personal files in <code>/home/stainless</code>. Changing the system image itself requires rebuilding it and booting the new disk image.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
+  <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
+  <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
+</footer>
+
+</body>
+</html>

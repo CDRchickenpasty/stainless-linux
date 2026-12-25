@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Boot and first session · Stainless Linux docs</title>
+  <meta name="description" content="How to boot the Stainless Linux disk image in QEMU, what to expect on the first boot, and where persistent files live.">
+  <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css?v=4">
+</head>
+<body class="docs-body">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="frame header-row">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
+    </a>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">Requirements</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">Progress</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decisions</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <nav>
+      <p class="docs-nav-title"><a href="docs.html">Documentation</a></p>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Getting started</p>
+        <a class="docs-nav-link" href="docs.html">Overview</a>
+        <a class="docs-nav-link" href="getting-started.html" aria-current="page">Boot and first session</a>
+        <a class="docs-nav-link" href="desktop.html">Using the desktop</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">System</p>
+        <a class="docs-nav-link" href="configuration.html">Configuration</a>
+        <a class="docs-nav-link" href="recovery.html">Snapshots and recovery</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Help</p>
+        <a class="docs-nav-link" href="troubleshooting.html">Troubleshooting</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Reference</p>
+        <a class="docs-nav-link" href="architecture.html">Architecture</a>
+        <a class="docs-nav-link" href="verification.html">Verification</a>
+        <a class="docs-nav-link" href="build.html">Build guide</a>
+      </div>
+    </nav>
+  </aside>
+
+  <article class="docs-article">
+    <p class="docs-crumb"><a href="./">Home</a> / <a href="docs.html">Docs</a> / Boot and first session</p>
+    <h1>Boot and first session</h1>
+    <p class="docs-lede">Stainless Linux starts straight into the desktop as the stainless user. This page covers booting the disk image in QEMU, what the first boot does, and where your data lives.</p>
+
+    <div class="callout callout-warning">
+      <p><strong>Pre-release:</strong> there is no installer, USB image or signed release yet. The working way to run Stainless Linux today is to build the Phase 1 disk image and boot it in QEMU. The <a href="build.html">build guide</a> has the full list of host tools and commands.</p>
+    </div>
+
+    <h2>What you need</h2>
+    <ul>
+      <li>A Linux host with Ruby and QEMU (<code>qemu-system-x86</code>) installed, plus the build dependencies listed in the <a href="build.html">build guide</a>.</li>
+      <li>The disk image built at <code>out/images/stainless-phase1-disk.img</code> (plus <code>out/reports/artifacts-phase1.json</code> for the boot harness).</li>
+      <li>At least 1024 MiB of guest RAM; the verified configuration uses 1024 MiB.</li>
+    </ul>
+
+    <h2>Build the disk image</h2>
+    <p>From the repository root, the shortest path to a bootable disk is:</p>
+    <pre><code>ruby build/fetch_limine.rb
+ruby build/phase1.rb rootfs
+ruby build/desktop.rb
+ruby build/phase1_disk.rb disk
+ruby tests/images/phase1_budget.rb --out out</code></pre>
+    <p>See the <a href="build.html">build guide</a> if a tool is missing or you want the Phase 0 ISO or recovery tests as well.</p>
+
+    <h2>Boot the image in QEMU</h2>
+    <p>For a BIOS boot with a visible window (fast if your host exposes KVM):</p>
+    <pre><code>qemu-system-x86_64 -machine pc -m 1024 \
+  -drive file=out/images/stainless-phase1-disk.img,format=raw,if=virtio \
+  -nic user,model=virtio-net-pci \
+  -enable-kvm -cpu host</code></pre>
+    <p>If KVM is not available (for example on a CI runner), replace <code>-enable-kvm -cpu host</code> with <code>-accel tcg -cpu max</code>. TCG is much slower: expect about 100 seconds from kernel start to session ready and about 49 seconds for the first Firefox window.</p>
+    <p>For UEFI boot, use the OVMF firmware files and a writable copy of the VARS file:</p>
+    <pre><code>cp /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/vars.fd
+qemu-system-x86_64 -machine q35 -m 1024 \
+  -drive file=out/images/stainless-phase1-disk.img,format=raw,if=virtio \
+  -nic user,model=virtio-net-pci \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+  -drive if=pflash,format=raw,file=/tmp/vars.fd</code></pre>
+    <p>The automated harness does the same boot headless and checks the guest markers:</p>
+    <pre><code>ruby tests/images/qemu_disk_smoke.rb --firmware bios \
+  --disk out/images/stainless-phase1-disk.img --out out \
+  --timeout 480 --boots 1 \
+  --report out/reports/tests/phase1-smoke-bios.json</code></pre>
+
+    <h2>What happens at boot</h2>
+    <ol>
+      <li>Limine starts the kernel and initramfs from the ESP on the disk.</li>
+      <li>The initramfs mounts the read-only SquashFS root and the Btrfs data subvolumes, then passes control to runit.</li>
+      <li>runit starts Xorg, networking, the stainless session and the selftest. The session starts automatically as user <code>stainless</code> (uid 1000) running dwm; there is no login screen or display manager.</li>
+      <li>The selftest runs inside the guest. When no test failed, the boot is marked healthy; otherwise the next failed boot counts toward safe mode (see <a href="recovery.html">Snapshots and recovery</a>).</li>
+    </ol>
+    <p>A plain serial or graphical console also carries boot markers and diagnostic lines. The boot log from the QEMU harness is written to <code>out/logs/</code>.</p>
+
+    <h2>First things to try</h2>
+    <ul>
+      <li><code>Alt+Return</code> opens the Pelican terminal with fish.</li>
+      <li><code>Alt+E</code> opens the Narwhal file manager.</li>
+      <li>In Pelican, type <code>firefox-esr</code> to open the browser, or <code>stainless-store list</code> to see installed Boxes.</li>
+      <li><code>Alt+T</code> switches dwm to tiled layout; <code>Alt+F</code> goes back to floating.</li>
+    </ul>
+
+    <h2>Where your files live</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Path</th><th>What it is</th><th>Survives reboot?</th></tr></thead>
+        <tbody>
+          <tr><td><code>/home/stainless</code></td><td>Your home directory, on the <code>@home</code> Btrfs subvolume</td><td>Yes (stored in the disk image)</td></tr>
+          <tr><td><code>/stainless/config</code></td><td>System configuration such as <code>system.stainless</code>, on <code>@config</code></td><td>Yes</td></tr>
+          <tr><td><code>/stainless/appdata</code></td><td>Application data and the Boxes store under <code>/stainless/appdata/store</code>, on <code>@appdata</code></td><td>Yes</td></tr>
+          <tr><td><code>/stainless/snapshots</code></td><td>Transaction snapshots, journal and boot-health state, on <code>@snapshots</code></td><td>Yes</td></tr>
+          <tr><td><code>/tmp</code>, <code>/run</code>, <code>/var/log</code>, <code>/var/tmp</code>, <code>/var/lib/dbus</code></td><td>Runtime scratch on tmpfs</td><td>No, cleared on every boot</td></tr>
+          <tr><td><code>/</code> (everything else)</td><td>Read-only SquashFS root image</td><td>Yes, but read-only; changes need a rebuilt image</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout callout-tip">
+      <p><strong>Tip:</strong> the disk image is the whole machine. Copy it aside before experimenting, or use <code>stainless-txn</code> snapshots for configuration and app-data changes (<a href="recovery.html">Snapshots and recovery</a>). The image itself is not written at runtime except through the data subvolumes.</p>
+    </div>
+
+    <h2>Shutting down</h2>
+    <p>Close the QEMU window or send QEMU a shutdown/quit from its monitor. The system keeps no unsaved state on tmpfs; persistent data has already been written to the Btrfs subvolumes.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
+  <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
+  <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
+</footer>
+
+</body>
+</html>

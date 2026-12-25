@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Troubleshooting and known issues · Stainless Linux docs</title>
+  <meta name="description" content="Fixing common Stainless Linux problems: boot and display, safe mode, network, audio, Firefox graphics, systemd/udev, read-only root, Boxes and known open issues.">
+  <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css?v=4">
+</head>
+<body class="docs-body">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="frame header-row">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
+    </a>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">Requirements</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">Progress</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decisions</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <nav>
+      <p class="docs-nav-title"><a href="docs.html">Documentation</a></p>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Getting started</p>
+        <a class="docs-nav-link" href="docs.html">Overview</a>
+        <a class="docs-nav-link" href="getting-started.html">Boot and first session</a>
+        <a class="docs-nav-link" href="desktop.html">Using the desktop</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">System</p>
+        <a class="docs-nav-link" href="configuration.html">Configuration</a>
+        <a class="docs-nav-link" href="recovery.html">Snapshots and recovery</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Help</p>
+        <a class="docs-nav-link" href="troubleshooting.html" aria-current="page">Troubleshooting</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Reference</p>
+        <a class="docs-nav-link" href="architecture.html">Architecture</a>
+        <a class="docs-nav-link" href="verification.html">Verification</a>
+        <a class="docs-nav-link" href="build.html">Build guide</a>
+      </div>
+    </nav>
+  </aside>
+
+  <article class="docs-article">
+    <p class="docs-crumb"><a href="./">Home</a> / <a href="docs.html">Docs</a> / Troubleshooting</p>
+    <h1>Troubleshooting and known issues</h1>
+    <p class="docs-lede">Most issues in the current build are known limitations rather than surprises. Start with the section for what you see, and check the known open items at the end before concluding something is broken.</p>
+
+    <div class="callout callout-tip">
+      <p><strong>Collecting evidence:</strong> before asking for help, capture <code>uname -a</code>, <code>cat /etc/stainless/generation</code>, <code>stainless-txn status</code>, <code>stainless-store list</code>, and the relevant QEMU serial log from <code>out/logs/</code> (or <code>/tmp/Xorg.0.log</code> and <code>/run/user/1000/*.log</code> inside the guest). Report issues at <a href="https://github.com/samritzenthaler/stainless-linux/issues">github.com/samritzenthaler/stainless-linux/issues</a>.</p>
+    </div>
+
+    <h2>Boot and display</h2>
+    <h3>Blank screen or no desktop</h3>
+    <ol>
+      <li>Wait. Under TCG emulation the kernel takes about 100 seconds to reach the session; the first boot also runs the selftest and Firefox check.</li>
+      <li>Check the QEMU serial log (or run with <code>-serial stdio</code>) for <code>STAINLESS_SESSION_READY</code> or error markers such as <code>STAINLESS_ROOT_FAIL</code> / <code>STAINLESS_DATA_FAIL</code>.</li>
+      <li>If you can get a shell, check the services and logs: <code>sv status /run/service/xorg</code>, <code>sv status /run/service/session</code>, <code>cat /tmp/Xorg.0.log</code>, <code>cat /run/user/1000/dwm.log</code>.</li>
+      <li>Make sure the QEMU command has the disk as <code>if=virtio</code> and 1024 MiB RAM, matching the <a href="getting-started.html">boot instructions</a>.</li>
+    </ol>
+    <h3>Session appears but windows do not open</h3>
+    <p>dwm starts floating by default. Check that dwm is running (<code>pgrep dwm</code> or <code>ps</code>) and that the window manager EWMH check exists. If you pressed <code>Mod+Shift+Q</code>, dwm quit and the session ended; reboot the guest.</p>
+
+    <h2>Safe mode and recovery</h2>
+    <h3>The desktop says "safe mode"</h3>
+    <p>Two consecutive boots failed their self-checks, so recovery left the data unchanged and flagged safe mode. The root window title reads <code>Stainless Linux &mdash; safe mode</code>.</p>
+    <pre><code>stainless-txn status
+cat /stainless/snapshots/state/journal.log
+stainless-txn list</code></pre>
+    <p>Fix the cause (usually a bad recipe edit or a broken app-data change), then either restore a snapshot (<code>stainless-txn restore tx-000N</code>) or clear the flag after fixing:</p>
+    <pre><code>stainless-txn safe-mode clear</code></pre>
+    <p>Safe mode does not clear itself; see <a href="recovery.html">Snapshots and recovery</a> for the full procedure.</p>
+
+    <h3>Automatic rollback never runs</h3>
+    <ul>
+      <li>It is off by default. The recipe line must be exactly <code>  automatic_rollback true</code> with two leading spaces, in <code>/stainless/config/system.stainless</code>.</li>
+      <li>A committed transaction must exist (<code>current_txn</code> in <code>stainless-txn status</code> must not be <code>none</code>).</li>
+      <li>Recovery only runs after two consecutive failed boots, not after one.</li>
+    </ul>
+
+    <h2>Network</h2>
+    <h3>No IPv4 address</h3>
+    <ul>
+      <li>QEMU must provide a network device: check the command includes <code>-nic user,model=virtio-net-pci</code>.</li>
+      <li>Check the link and DHCP client: <code>ip link show</code>, <code>ip -4 addr show</code>, <code>ps</code> for <code>udhcpc</code>, and <code>sv status /run/service/net</code>.</li>
+      <li>The service runs <code>modprobe virtio_net</code> and BusyBox <code>udhcpc</code> on <code>eth0</code>. There is no NetworkManager, <code>iwd</code> or static-IP tool yet.</li>
+    </ul>
+    <h3>Wi-Fi or reconnect after sleep</h3>
+    <p>Not implemented/untested. Wi-Fi has no hardware or firmware in the QEMU runner and switching is recorded as blocked; reconnect after suspend is untested because there is no suspend test. Only cold DHCP connect is verified.</p>
+
+    <h2>Audio</h2>
+    <h3>No sound</h3>
+    <ul>
+      <li>Confirm PipeWire and WirePlumber are running (<code>ps</code>); the session starts them as the stainless user and logs go to <code>/run/user/1000/pipewire.log</code> and <code>/run/user/1000/wireplumber.log</code>.</li>
+      <li>The QEMU test environment has no real audio hardware; speaker, HDMI and microphone checks are untested. Only service readiness is verified.</li>
+      <li>There is no mixer or audio settings app yet.</li>
+    </ul>
+
+    <h2>Browser and graphics</h2>
+    <h3>Firefox is slow to open the first window</h3>
+    <p>Expected under TCG: about 49 seconds to map the first window. Under KVM it is much faster. Start Firefox from Pelican with <code>firefox-esr</code>.</p>
+    <h3>WebGL, video or 3D apps fail</h3>
+    <p>GLX and DRI are deliberately disabled in the dummy Xorg configuration to stay under the RAM target. <code>glxprobe</code> reports <code>libgl=loaded glx=absent</code>. Firefox windows work, but WebGL and video playback are untested in this configuration, and the gaming Box is not built. There is no runtime switch: the configuration lives in the read-only root and changing it means rebuilding the image.</p>
+
+    <h2>systemd, udev and services</h2>
+    <h3>systemctl does not work</h3>
+    <p>runit is PID 1. systemd and udev packages are installed in the closure but systemd is not running, so <code>systemctl</code> and systemd units/timers do nothing. Manage services under runit instead:</p>
+    <pre><code>ls /run/service
+sv status /run/service/xorg
+sv status /run/service/session</code></pre>
+    <ul>
+      <li><code>udevd</code> is not started and udev rules/hotplug are inactive; the desktop uses the dummy Xorg driver, and network loads <code>virtio_net</code> explicitly.</li>
+      <li>apt-daily, dpkg backups, man-db and fstrim systemd timers are not scheduled; updates are manual by design.</li>
+      <li>This gap is recorded in the repository decisions as D-011 and is not closed yet.</li>
+    </ul>
+
+    <h2>Read-only root and installing software</h2>
+    <h3>"Read-only file system" when writing to /etc or /usr</h3>
+    <p>The root filesystem is a read-only SquashFS image. Write configuration to <code>/stainless/config</code>, personal files to <code>/home/stainless</code>, app data to <code>/stainless/appdata</code>. Runtime scratch under <code>/tmp</code>, <code>/run</code>, <code>/var/log</code>, <code>/var/tmp</code> and <code>/var/lib/dbus</code> is tmpfs and disappears on reboot.</p>
+    <h3>Changes disappear after reboot</h3>
+    <p>Check where you wrote. Anything outside the Btrfs subvolumes (<code>@config</code>, <code>@appdata</code>, <code>@home</code>) is either read-only or tmpfs. Package installs with <code>apt</code>/<code>dpkg</code> into the system root also do not persist; install applications into <a href="apps.html">Boxes</a> instead.</p>
+
+    <h2 id="apps">Apps and Boxes</h2>
+    <h3>stainless-store cannot determine the adapter</h3>
+    <p>The adapter is picked from the file extension. Use a <code>.deb</code>, <code>.AppImage</code> or <code>.flatpak</code>, or pass <code>--adapter apt|appimage|flatpak</code> explicitly.</p>
+    <h3>Install fails on a missing dependency</h3>
+    <p>Boxes install offline only. If a <code>.deb</code> declares <code>Depends:</code> on a package that is not already in <code>shared/</code>, pass that dependency's local <code>.deb</code> on the same install command. Check what is available with <code>stainless-store deps</code>.</p>
+    <h3>A shared dependency disappeared and other apps broke</h3>
+    <p>Shared dependencies are removed when their <code>refs</code> count reaches 0. Do not delete <code>shared/</code> by hand. Restore the app's bundle with <code>stainless-store restore BUNDLE</code> to rebuild the box and its shared dependency payloads.</p>
+    <h3>Bundle verification fails</h3>
+    <p><code>stainless-store verify BUNDLE</code> checks the <code>.sha256</code> sidecar, the archive structure and every payload checksum. A tampered or truncated archive fails on purpose; re-pack the box or copy both files again.</p>
+    <h3>Updates do nothing</h3>
+    <p>Updates are manual by default. <code>stainless-store updates auto</code> applies bundles from <code>incoming/</code> only when <code>stainless-store updates status</code> shows <code>updates=automatic</code>; toggle it with <code>stainless-store updates mode automatic</code>. Use <code>stainless-store update BOX ARTIFACT</code> for a manual replacement.</p>
+    <h3>An installed app does not show up in a menu</h3>
+    <p>There is no menu integration or launcher yet. Boxes keep each app in its own root under <code>/stainless/appdata/store/boxes/&lt;name&gt;/root</code>; run its binary from there in Pelican.</p>
+
+    <h2>Performance</h2>
+    <ul>
+      <li>TCG emulation is slow: kernel to session ready was about 100 seconds in CI, and Firefox took about 49 seconds to map a window. Use KVM on a host that allows it.</li>
+      <li>Idle memory was measured at 142,736 kB in a single readiness snapshot; PipeWire and WirePlumber idle at about 19.5 MiB and on-demand start is not implemented yet.</li>
+      <li>No physical hardware (SSD, GPU, audio, Wi-Fi) has been tested; all figures are QEMU TCG results.</li>
+    </ul>
+
+    <h2>Known open items</h2>
+    <ul>
+      <li>No installer, USB image, signed release or graphical recovery yet; only the built disk image booted in QEMU.</li>
+      <li>Wi-Fi switching is blocked in the QEMU runner; reconnect after sleep and network candidate benchmarks are untested.</li>
+      <li>Firefox WebGL/video and the optional gaming Box are untested with GLX/DRI disabled.</li>
+      <li>systemd/udev services under runit are an open gap (D-011).</li>
+      <li>The zstd-15 compression choice is provisional until per-codec boot times are measured.</li>
+      <li>Boxes store is implemented after the verified baseline; its guest tests are marked untested until the next green CI run.</li>
+      <li>Desktop settings presets, themes beyond the current dwm colours, a settings app and compositor-on-demand are not implemented yet.</li>
+    </ul>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
+  <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
+  <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
+</footer>
+
+</body>
+</html>

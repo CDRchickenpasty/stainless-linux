@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Snapshots and recovery · Stainless Linux docs</title>
+  <meta name="description" content="Using stainless-txn snapshots, boot health, safe mode and automatic rollback to recover a Stainless Linux system.">
+  <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css?v=4">
+</head>
+<body class="docs-body">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="frame header-row">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
+    </a>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">Requirements</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">Progress</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decisions</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <nav>
+      <p class="docs-nav-title"><a href="docs.html">Documentation</a></p>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Getting started</p>
+        <a class="docs-nav-link" href="docs.html">Overview</a>
+        <a class="docs-nav-link" href="getting-started.html">Boot and first session</a>
+        <a class="docs-nav-link" href="desktop.html">Using the desktop</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">System</p>
+        <a class="docs-nav-link" href="configuration.html">Configuration</a>
+        <a class="docs-nav-link" href="recovery.html" aria-current="page">Snapshots and recovery</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Help</p>
+        <a class="docs-nav-link" href="troubleshooting.html">Troubleshooting</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Reference</p>
+        <a class="docs-nav-link" href="architecture.html">Architecture</a>
+        <a class="docs-nav-link" href="verification.html">Verification</a>
+        <a class="docs-nav-link" href="build.html">Build guide</a>
+      </div>
+    </nav>
+  </aside>
+
+  <article class="docs-article">
+    <p class="docs-crumb"><a href="./">Home</a> / <a href="docs.html">Docs</a> / Snapshots and recovery</p>
+    <h1>Snapshots and recovery</h1>
+    <p class="docs-lede">Stainless Linux treats changes to configuration and app data as transactions. Snapshots let you undo a bad change, and boot health falls back to a safe mode (or an opt-in automatic rollback) when the desktop fails to come up twice in a row.</p>
+
+    <h2>How recovery works</h2>
+    <ul>
+      <li>Snapshots, the transaction journal and boot-health state live in the persistent <code>@snapshots</code> subvolume at <code>/stainless/snapshots</code>. They are never part of the data being restored.</li>
+      <li>Only <code>@config</code> (<code>/stainless/config</code>) and <code>@appdata</code> (<code>/stainless/appdata</code>) are snapshotted and restored. <code>@home</code> (<code>/home/stainless</code>) is deliberately outside the pair, so your documents always survive a restore.</li>
+      <li>Every boot starts by marking itself <code>booting</code>. The guest selftest marks the boot healthy only when all in-guest tests pass; a previous unfinished boot counts as a failed boot.</li>
+      <li>After <strong>two consecutive failed boots</strong>, the next boot runs recovery: safe mode by default, or automatic rollback if the recipe sets <code>automatic_rollback true</code>.</li>
+    </ul>
+
+    <h2>Check the current state</h2>
+    <pre><code>stainless-txn status
+stainless-txn list
+stainless-txn safe-mode</code></pre>
+    <p>The raw boot-health file is <code>/stainless/snapshots/state/boot-health</code> and the journal is <code>/stainless/snapshots/state/journal.log</code>. The status line shows <code>attempts</code>, <code>failed_boots</code>, <code>status</code>, <code>safe_mode</code>, <code>current_txn</code>, <code>last_good_txn</code> and <code>auto_rolled_back</code>.</p>
+
+    <h2>Transaction commands</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Command</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td><code>stainless-txn begin LABEL</code></td><td>Take a read-only snapshot pair of <code>@config</code> and <code>@appdata</code> before a change; prints the transaction id.</td></tr>
+          <tr><td><code>stainless-txn commit [LABEL]</code></td><td>Commit the pending transaction and write its generation manifest and journal entry.</td></tr>
+          <tr><td><code>stainless-txn abort</code></td><td>Discard the pending transaction and its snapshots.</td></tr>
+          <tr><td><code>stainless-txn restore TXN-ID</code></td><td>Restore <code>@config</code> and <code>@appdata</code> from that snapshot (keeps the snapshot and preserves <code>@home</code>).</td></tr>
+          <tr><td><code>stainless-txn status</code></td><td>Show boot health, transactions and safe-mode state.</td></tr>
+          <tr><td><code>stainless-txn list</code></td><td>List committed transactions.</td></tr>
+          <tr><td><code>stainless-txn mark-healthy</code></td><td>Mark the current boot healthy (normally done by selftest).</td></tr>
+          <tr><td><code>stainless-txn safe-mode clear</code></td><td>Clear the safe-mode flag after fixing the cause.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Take and restore a snapshot</h2>
+    <pre><code>stainless-txn begin before-change
+# make configuration changes, install app data, etc.
+stainless-txn commit before-change
+
+# later, if the change broke something:
+stainless-txn restore tx-0001</code></pre>
+    <p>If you change your mind before committing, run <code>stainless-txn abort</code> to remove the pending snapshot pair.</p>
+
+    <h2>Safe mode</h2>
+    <p>Safe mode is the default recovery path. It does not modify your data; it only makes the problem visible. The dwm root window title changes to <code>Stainless Linux &mdash; safe mode</code>, and <code>stainless-txn status</code> reports <code>safe_mode=1</code>.</p>
+    <ol>
+      <li>Read <code>stainless-txn status</code> and the journal to see what failed.</li>
+      <li>Fix the configuration or restore a known-good snapshot: <code>stainless-txn restore tx-000N</code>.</li>
+      <li>Clear the flag so the next boot is normal again: <code>stainless-txn safe-mode clear</code>.</li>
+    </ol>
+    <div class="callout callout-note">
+      <p><strong>Note:</strong> safe mode persists until you clear it or perform a restore; it will not disappear on its own after one good boot.</p>
+    </div>
+
+    <h2>Automatic rollback (opt-in)</h2>
+    <p>To make the next two-failed-boot recovery restore the current transaction automatically, add this exact line to <code>/stainless/config/system.stainless</code> (two leading spaces):</p>
+    <pre><code>  automatic_rollback true</code></pre>
+    <p>On recovery the initramfs restores <code>@config</code> and <code>@appdata</code> from the <code>current_txn</code> snapshot pair, resets the failed-boot counters and records <code>auto_rolled_back=1</code>. If there is no committed transaction, it falls back to safe mode. The setting is off by default and is independent of the Boxes update switch.</p>
+
+    <h2>Limits and what is not built yet</h2>
+    <ul>
+      <li>There is no graphical recovery environment or installer yet; recovery runs from the initramfs before the desktop starts and is driven by the recipe file and the CLI.</li>
+      <li>Only <code>@config</code> and <code>@appdata</code> are rolled back. If the read-only root image itself is corrupt, rebuild and reflash the disk image.</li>
+      <li>Transactions snapshot configuration and app data; they do not backup files in <code>/home/stainless</code>.</li>
+      <li>Recovery paths are verified in QEMU by simulating failed boots (<code>stainless.simulate.fail=1</code> on the kernel command line); no physical hardware has been tested.</li>
+    </ul>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
+  <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
+  <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
+</footer>
+
+</body>
+</html>

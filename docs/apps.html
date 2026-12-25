@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Boxes and apps · Stainless Linux docs</title>
+  <meta name="description" content="How to install, run, pack, put away, verify, restore and update applications with Stainless Linux Boxes and stainless-store.">
+  <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css?v=4">
+</head>
+<body class="docs-body">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="frame header-row">
+    <a class="brand" href="./" aria-label="Stainless Linux home">
+      <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
+    </a>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">Requirements</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">Progress</a>
+      <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decisions</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <nav>
+      <p class="docs-nav-title"><a href="docs.html">Documentation</a></p>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Getting started</p>
+        <a class="docs-nav-link" href="docs.html">Overview</a>
+        <a class="docs-nav-link" href="getting-started.html">Boot and first session</a>
+        <a class="docs-nav-link" href="desktop.html">Using the desktop</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="apps.html" aria-current="page">Boxes and apps</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">System</p>
+        <a class="docs-nav-link" href="configuration.html">Configuration</a>
+        <a class="docs-nav-link" href="recovery.html">Snapshots and recovery</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Help</p>
+        <a class="docs-nav-link" href="troubleshooting.html">Troubleshooting</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Reference</p>
+        <a class="docs-nav-link" href="architecture.html">Architecture</a>
+        <a class="docs-nav-link" href="verification.html">Verification</a>
+        <a class="docs-nav-link" href="build.html">Build guide</a>
+      </div>
+    </nav>
+  </aside>
+
+  <article class="docs-article">
+    <p class="docs-crumb"><a href="./">Home</a> / <a href="docs.html">Docs</a> / Boxes and apps</p>
+    <h1>Boxes and apps</h1>
+    <p class="docs-lede">Boxes keep every application in its own separate root, with shared dependencies counted so nothing is removed while another app still needs it. Boxes can be packed into checksummed offline bundles, put away to reclaim space, verified and restored later.</p>
+
+    <div class="callout callout-note">
+      <p><strong>Status:</strong> the store and its guest selftests were added after the current verified baseline and are marked untested in the repository ledger until the next green CI run. The command is installed in images built from the repository as <code>/usr/local/bin/stainless-store</code>. There is no graphical store app yet; everything is done from Pelican.</p>
+    </div>
+
+    <h2>Where the store lives</h2>
+    <pre><code>/stainless/appdata/store/
+  boxes/&lt;name&gt;/root       application files (one root per box)
+  boxes/&lt;name&gt;/manifest   name, adapter, version, dependency list, created time
+  shared/&lt;dep&gt;/root       shared dependency files
+  shared/&lt;dep&gt;/version    shared dependency version
+  shared/&lt;dep&gt;/refs       reference count
+  bundles/&lt;name&gt;-&lt;ver&gt;.box  offline bundles and .sha256 sidecars
+  incoming/               bundles waiting to be applied by auto-update
+  settings                updates=manual (default) or updates=automatic</code></pre>
+    <p>For tests the store root can be moved with <code>STAINLESS_STORE_ROOT</code>; leave it unset in normal use.</p>
+
+    <h2>Install an app</h2>
+    <p>Installation is offline: supply the app artifact and any dependency artifacts you have locally. The adapter is chosen from the file extension unless you pass <code>--adapter</code>.</p>
+    <pre><code>stainless-store install /path/to/app-1.0.deb
+stainless-store install --name app /path/to/app-1.0.deb /path/to/libdep-1.2.deb
+stainless-store install /path/to/app.AppImage
+stainless-store install /path/to/app.flatpak</code></pre>
+    <p>What each adapter does:</p>
+    <ul>
+      <li><strong>apt</strong> (<code>.deb</code>): reads package metadata with <code>dpkg-deb</code>, resolves <code>Depends:</code> against existing shared dependencies or the extra local <code>.deb</code> files you pass, and extracts the package into the box root.</li>
+      <li><strong>appimage</strong> (<code>.AppImage</code>): extracts with <code>--appimage-extract</code> when supported, otherwise stores the AppImage as an opaque file in the box.</li>
+      <li><strong>flatpak</strong> (<code>.flatpak</code>): stores the single-file bundle as a self-contained offline box.</li>
+    </ul>
+    <div class="callout callout-warning">
+      <p><strong>Note:</strong> there is no package download. If a <code>.deb</code> needs a dependency that is neither already shared nor passed on the command line, the install fails and names the missing dependency. Supply the matching local <code>.deb</code> too.</p>
+    </div>
+
+    <h2>Common tasks</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>stainless-store list</code></td><td>List installed boxes with adapter, version and dependencies</td></tr>
+          <tr><td><code>stainless-store status BOX</code></td><td>Show a box's manifest</td></tr>
+          <tr><td><code>stainless-store deps</code></td><td>List shared dependencies and their reference counts</td></tr>
+          <tr><td><code>stainless-store pack BOX [DEST]</code></td><td>Pack the box and the shared dependencies it needs into an offline bundle</td></tr>
+          <tr><td><code>stainless-store verify BUNDLE</code></td><td>Verify the bundle sidecar, archive and every payload checksum</td></tr>
+          <tr><td><code>stainless-store put-away BOX</code></td><td>Pack the box, remove its active files and release its shared dependencies</td></tr>
+          <tr><td><code>stainless-store restore BUNDLE</code></td><td>Rebuild a box and its shared dependencies offline from a bundle</td></tr>
+          <tr><td><code>stainless-store remove BOX</code></td><td>Remove an active box; a shared dependency is deleted only when its refs reach 0</td></tr>
+          <tr><td><code>stainless-store update BOX ARTIFACT [DEPS...]</code></td><td>Manually replace a box with a new artifact, keeping shared dependency counts</td></tr>
+          <tr><td><code>stainless-store updates status</code></td><td>Show the update mode and pending bundles in <code>incoming/</code></td></tr>
+          <tr><td><code>stainless-store updates mode manual|automatic</code></td><td>Switch the independent auto-update setting</td></tr>
+          <tr><td><code>stainless-store updates auto</code></td><td>Apply <code>incoming/*.box</code> bundles only when the mode is <code>automatic</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Put away and restore</h2>
+    <p>Putting an app away packs it into a <code>.box</code> bundle under the store's <code>bundles/</code> directory and removes the active box files. The app's settings and data under <code>/home/stainless</code> and <code>/stainless/appdata</code> are not touched, so when you restore the bundle later the app comes back with its settings.</p>
+    <pre><code>stainless-store put-away app
+ls /stainless/appdata/store/bundles
+stainless-store verify /stainless/appdata/store/bundles/app-1.0.box
+stainless-store restore /stainless/appdata/store/bundles/app-1.0.box</code></pre>
+    <p>A bundle consists of the <code>.box</code> tar.gz archive and its <code>.box.sha256</code> sidecar. Keep both together; <code>verify</code> fails if either is missing or if a checksum does not match.</p>
+
+    <h2>Shared dependencies</h2>
+    <p>When two boxes need the same dependency, the files live once under <code>shared/&lt;dep&gt;/root</code> and every box that uses it increments <code>refs</code>. Removing or putting away a box decrements the count; the shared directory is deleted only when the last box using it is gone. Do not delete <code>shared/</code> entries by hand, or other boxes will break; use <code>stainless-store remove</code> or <code>put-away</code> instead.</p>
+
+    <h2>Updates</h2>
+    <ul>
+      <li>Updates are manual by default. Replace an app explicitly with <code>stainless-store update BOX NEW_ARTIFACT</code>; shared dependency reference counts are preserved.</li>
+      <li>The auto-update switch is stored in the store settings and is independent of the system recipe's <code>automatic_rollback</code> setting.</li>
+      <li>When the mode is <code>automatic</code>, drop paired <code>.box</code> and <code>.box.sha256</code> files into <code>incoming/</code> and run <code>stainless-store updates auto</code>. In manual mode it leaves them pending.</li>
+    </ul>
+
+    <h2>Troubleshooting apps</h2>
+    <ul>
+      <li><strong>Unknown or missing adapter:</strong> name the artifact with the right extension or pass <code>--adapter apt|appimage|flatpak</code>.</li>
+      <li><strong>Missing dependency:</strong> supply its local <code>.deb</code> on the install command, or check <code>stainless-store deps</code> to see what is already shared.</li>
+      <li><strong>Verify fails:</strong> the bundle or sidecar is corrupt or mismatched; re-pack the box or copy both files again. A tampered bundle is rejected on purpose.</li>
+      <li><strong>Updates do nothing:</strong> <code>updates auto</code> only applies bundles when <code>updates status</code> reports <code>updates=automatic</code>.</li>
+      <li><strong>Starting an app:</strong> boxes have separate roots and there is no menu integration or launcher yet. Run the app's binary from its box root path under <code>/stainless/appdata/store/boxes/&lt;name&gt;/root</code>.</li>
+    </ul>
+    <p>More help is on the <a href="troubleshooting.html">troubleshooting page</a>.</p>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
+  <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
+  <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
+</footer>
+
+</body>
+</html>

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#ffffff">
-  <title>Docs · Stainless Linux</title>
-  <meta name="description" content="Stainless Linux documentation index: site pages, repository registers, reading order, licence status and colophon.">
+  <title>Documentation · Stainless Linux</title>
+  <meta name="description" content="Stainless Linux documentation: using the desktop, installing and putting away Boxes, configuration, snapshots and recovery, and troubleshooting known issues.">
   <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/site.css?v=3">
+  <link rel="stylesheet" href="assets/site.css?v=4">
 </head>
-<body>
+<body class="docs-body">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="site-header">
@@ -30,197 +30,120 @@
       <a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decisions</a>
       <a href="docs.html" aria-current="page">Docs</a>
     </nav>
-    <details class="nav-mobile">
-      <summary>Menu</summary>
-      <nav class="mobile-links" aria-label="Mobile">
-        <a href="./">Home</a>
-        <a href="architecture.html">Architecture</a>
-        <a href="verification.html">Verification</a>
-        <a href="build.html">Build</a>
-          <a href="docs.html">Docs</a>
-      </nav>
-    </details>
   </div>
 </header>
 
-<main id="main" class="frame sheet">
+<main id="main" class="docs-layout">
+  <aside class="docs-sidebar" aria-label="Documentation">
+    <nav>
+      <p class="docs-nav-title"><a href="docs.html">Documentation</a></p>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Getting started</p>
+        <a class="docs-nav-link" href="docs.html" aria-current="page">Overview</a>
+        <a class="docs-nav-link" href="getting-started.html">Boot and first session</a>
+        <a class="docs-nav-link" href="desktop.html">Using the desktop</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Applications</p>
+        <a class="docs-nav-link" href="apps.html">Boxes and apps</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">System</p>
+        <a class="docs-nav-link" href="configuration.html">Configuration</a>
+        <a class="docs-nav-link" href="recovery.html">Snapshots and recovery</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Help</p>
+        <a class="docs-nav-link" href="troubleshooting.html">Troubleshooting</a>
+      </div>
+      <div class="docs-nav-group">
+        <p class="docs-nav-head">Reference</p>
+        <a class="docs-nav-link" href="architecture.html">Architecture</a>
+        <a class="docs-nav-link" href="verification.html">Verification</a>
+        <a class="docs-nav-link" href="build.html">Build guide</a>
+      </div>
+    </nav>
+  </aside>
 
-  <div class="page-head">
-    <p class="crumb"><a href="./">Home</a> / Docs</p>
-    <h1 class="page-title">Manuals, registers and source</h1>
-    <p class="page-lede">Every claim on this site traces back to a file in the repository. This page is the index to those files and to the other pages on the site.</p>
-  </div>
+  <article class="docs-article">
+    <p class="docs-crumb"><a href="./">Home</a> / Docs</p>
+    <h1>Stainless Linux documentation</h1>
+    <p class="docs-lede">Guides for using Stainless Linux day to day and fixing common problems. These pages cover the desktop, apps, configuration, recovery and troubleshooting; the repository carries the build internals, test ledgers and decision records.</p>
 
-  <div class="doc-layout">
-    <div class="doc-main">
-
-      <section>
-        <h2>Documentation index</h2>
-        <div class="index-block">
-          <div class="index-row">
-            <div class="index-label">Introduction</div>
-            <div class="index-links"><a href="./">overview</a><span class="sep">·</span><a href="architecture.html">architecture</a><span class="sep">·</span><a href="verification.html">verification and evidence</a></div>
-          </div>
-          <div class="index-row">
-            <div class="index-label">Building</div>
-            <div class="index-links"><a href="build.html">build and verify guide</a><span class="sep">·</span><a href="build.html#tools">host tools</a><span class="sep">·</span><a href="build.html#pins">pinned inputs</a><span class="sep">·</span><a href="build.html#ci">CI workflow</a></div>
-          </div>
-          <div class="index-row">
-            <div class="index-label">Registers</div>
-            <div class="index-links"><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">requirements, 72 decisions</a><span class="sep">·</span><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">progress and evidence ledger</a><span class="sep">·</span><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">decision records</a></div>
-          </div>
-          <div class="index-row">
-            <div class="index-label">Source</div>
-            <div class="index-links"><a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a><span class="sep">·</span><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/licenses/README.md">licence inventory</a></div>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h2>Pages on this site</h2>
-        <div class="table-wrap">
-          <table>
-            <caption>Static pages in docs/</caption>
-            <thead>
-              <tr><th scope="col">Page</th><th scope="col">Contents</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><a href="./">Home</a></td><td>What Stainless Linux is and the index to documentation, registers and source.</td></tr>
-              <tr><td><a href="architecture.html">Architecture</a></td><td>Boot chain, module closure, GPT disk layout, runit services, desktop stack and Phase 2 additions in review.</td></tr>
-              <tr><td><a href="verification.html">Verification</a></td><td>Method, test matrix, artifact digests, measurements, codec comparison and open items.</td></tr>
-              <tr><td><a href="build.html">Build</a></td><td>Host tools, Ruby build commands, pinned inputs, pipeline steps, CI jobs and repository layout.</td></tr>
-              <tr><td><a href="docs.html">Docs</a></td><td>This index.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section>
-        <h2>Repository registers</h2>
-        <div class="table-wrap">
-          <table>
-            <caption>Markdown ledgers in docs/</caption>
-            <thead>
-              <tr><th scope="col">File</th><th scope="col">Purpose</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">requirements.md</a></td><td>Maps the 72 binding product decisions to components, acceptance criteria, test IDs, status and evidence, with an auditable pass ID list.</td></tr>
-              <tr><td><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">progress.md</a></td><td>Verified revision and HEAD rule, pass, fail, skip, blocked and untested counts, artifact digests, measurements, corrections and reproduction commands.</td></tr>
-              <tr><td><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">decisions.md</a></td><td>Decision records from D-001 onward: snapshot pins, storage choice, systemd and udev gap, headroom budget, GLX trade-off, network scope, audio cost, Phase 2 design.</td></tr>
-              <tr><td><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/licenses/README.md">licenses/README.md</a></td><td>Component licence inventory scaffold; an audit is required before any release.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section>
-        <h2>How to read the ledgers</h2>
-        <ol class="steps">
-          <li class="step">
-            <div>
-              <div class="step-title">Start with the verified baseline</div>
-              <p class="step-copy">Open <code>docs/progress.md</code> and read the verified-revision rule and the pass ID list. A commit counts as verified only when its CI run is green; HEAD may lead it only for documentation changes.</p>
-            </div>
-          </li>
-          <li class="step">
-            <div>
-              <div class="step-title">Check what a claim rests on</div>
-              <p class="step-copy">Each test ID in <code>docs/requirements.md</code> names its scope, status and evidence path under <code>out/reports/</code> or <code>out/logs/</code>. Unmeasured items stay untested; missing prerequisites are blocked.</p>
-            </div>
-          </li>
-          <li class="step">
-            <div>
-              <div class="step-title">Read the trade-offs</div>
-              <p class="step-copy"><code>docs/decisions.md</code> explains why choices were made and what remains provisional: the zstd-15 codec choice, GLX and DRI being disabled to meet the RAM figure, and the systemd and udev gap under runit.</p>
-            </div>
-          </li>
-          <li class="step">
-            <div>
-              <div class="step-title">Reproduce inside the guest</div>
-              <p class="step-copy">The <a href="build.html">build guide</a> lists host tools and make targets; the <a href="verification.html">verification page</a> explains the guest markers and fail-closed harnesses.</p>
-            </div>
-          </li>
-        </ol>
-      </section>
-
-      <section>
-        <h2>Licences and release status</h2>
-        <div class="note">
-          <p><strong>No release is authorised yet.</strong> The licence inventory is a scaffold to be audited against every pinned artifact before any release. Upstream components such as Limine, Debian packages, dwm, Firefox ESR, PipeWire and WirePlumber keep their own licences and notices. A signed release, source archive and USB image do not exist yet.</p>
-        </div>
-      </section>
-
-      <section>
-        <h2>About this site</h2>
-        <p>This is a JavaScript-free site: hand-written HTML and one stylesheet, no JavaScript, no analytics and no external requests at runtime. Monospace text uses self-hosted IBM Plex Mono under the SIL Open Font License 1.1; the licence text ships in <a href="assets/fonts/LICENSE-IBM-Plex.txt">assets/fonts</a>. The site lives in <code>docs/</code> and is published with GitHub Pages from the <code>main</code> branch, <code>/docs</code> folder.</p>
-        <p>The visual direction is deliberately plain, like classic Plan 9 and UNIX project pages: a white page, a centered title and mark, serif text, underlined links in the ocean teal of the Stainless mark, and short pages of links and evidence. It takes inspiration from <a href="https://plan9.io/plan9/">plan9.io/plan9/</a> and <a href="https://crux.nu/">crux.nu</a>; no text or artwork from other projects is copied.</p>
-      </section>
-
+    <div class="callout callout-note">
+      <p><strong>Note:</strong> Stainless Linux has no installer or downloadable image yet. You run it by building the disk image and booting it in QEMU. Where a feature below is still untested or not built, the page says so.</p>
     </div>
 
-    <aside class="rail" aria-label="Page details">
-      <div class="rail-section">
-        <p class="rail-title">Start here</p>
-        <ul>
-          <li><a href="./">Overview</a></li>
-          <li><a href="architecture.html">Architecture</a></li>
-          <li><a href="verification.html">Verification</a></li>
-          <li><a href="build.html">Build and verify</a></li>
-        </ul>
+    <h2>Getting started</h2>
+    <div class="docs-grid">
+      <div class="docs-item">
+        <a class="docs-item-title" href="getting-started.html">Boot and first session</a>
+        <p class="docs-item-desc">Build or obtain the disk image, start it in QEMU, and find your way around the first boot and the persistent folders.</p>
       </div>
-      <div class="rail-section">
-        <p class="rail-title">Verified baseline</p>
-        <p><code>version 1.0</code><br>CI run 51691832682<br>23 pass, 1 blocked, 7 untested</p>
+      <div class="docs-item">
+        <a class="docs-item-title" href="desktop.html">Using the desktop</a>
+        <p class="docs-item-desc">dwm window management keys, Pelican terminal, Narwhal file manager, Firefox, network and audio.</p>
       </div>
-      <div class="rail-section">
-        <p class="rail-title">Source</p>
-        <p><a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
-      </div>
-    </aside>
-  </div>
+    </div>
 
+    <h2>Applications</h2>
+    <div class="docs-grid">
+      <div class="docs-item">
+        <a class="docs-item-title" href="apps.html">Boxes and apps</a>
+        <p class="docs-item-desc">Install an app into its own Box, put it away to reclaim space, verify and restore offline bundles, and manage updates and shared dependencies.</p>
+      </div>
+      <div class="docs-item">
+        <a class="docs-item-title" href="troubleshooting.html#apps">Boxes troubleshooting</a>
+        <p class="docs-item-desc">Quick fixes for adapter, dependency, bundle verification and update problems.</p>
+      </div>
+    </div>
+
+    <h2>System</h2>
+    <div class="docs-grid">
+      <div class="docs-item">
+        <a class="docs-item-title" href="configuration.html">Configuration</a>
+        <p class="docs-item-desc">The system recipe file, its keys and defaults, how to edit it safely, and which persistent folders survive a reboot.</p>
+      </div>
+      <div class="docs-item">
+        <a class="docs-item-title" href="recovery.html">Snapshots and recovery</a>
+        <p class="docs-item-desc">Transactions for @config and @appdata, boot health, safe mode after two failed boots, manual restore and opt-in automatic rollback.</p>
+      </div>
+    </div>
+
+    <h2>Help</h2>
+    <div class="docs-grid">
+      <div class="docs-item">
+        <a class="docs-item-title" href="troubleshooting.html">Troubleshooting and known issues</a>
+        <p class="docs-item-desc">Workarounds for display, network, audio, graphics, systemd/udev, read-only root and Boxes problems, plus the honest list of open issues.</p>
+      </div>
+    </div>
+
+    <h2>Reference</h2>
+    <div class="docs-grid">
+      <div class="docs-item">
+        <a class="docs-item-title" href="architecture.html">Architecture</a>
+        <p class="docs-item-desc">How the disk becomes a desktop: boot chain, disk layout, runit services and the desktop stack.</p>
+      </div>
+      <div class="docs-item">
+        <a class="docs-item-title" href="verification.html">Verification</a>
+        <p class="docs-item-desc">Guest-emitted evidence, test matrix, artifact digests, measurements and open items.</p>
+      </div>
+      <div class="docs-item">
+        <a class="docs-item-title" href="build.html">Build guide</a>
+        <p class="docs-item-desc">Host tools, Ruby build commands, pinned inputs, CI jobs and outputs.</p>
+      </div>
+      <div class="docs-item">
+        <a class="docs-item-title" href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a>
+        <p class="docs-item-desc">Build scripts, test harnesses, ledgers (requirements, progress, decisions) and full technical detail.</p>
+      </div>
+    </div>
+  </article>
 </main>
 
 <footer class="site-footer">
-  <div class="frame footer-grid">
-    <div>
-      <p class="footer-brand"><img src="assets/mark.svg?v=2" alt="" width="24" height="24"> Stainless Linux</p>
-      <p class="footer-desc">An independently assembled x86-64 Linux desktop: pinned Debian packages, Limine on BIOS and UEFI, runit, a read-only SquashFS root and Btrfs data.</p>
-      <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
-      <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
-    </div>
-    <div class="footer-cols">
-      <div class="footer-col">
-        <h2>Project</h2>
-        <ul>
-          <li><a href="./">Overview</a></li>
-          <li><a href="architecture.html">Architecture</a></li>
-          <li><a href="verification.html">Verification</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h2>Build</h2>
-        <ul>
-          <li><a href="build.html">Build and verify</a></li>
-          <li><a href="build.html#pins">Pinned inputs</a></li>
-          <li><a href="build.html#ci">CI workflow</a></li>
-          <li><a href="docs.html">Docs index</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h2>Source</h2>
-        <ul>
-          <li><a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></li>
-          <li><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/requirements.md">Requirements</a></li>
-          <li><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/progress.md">Evidence ledger</a></li>
-          <li><a href="https://github.com/samritzenthaler/stainless-linux/blob/main/docs/decisions.md">Decision log</a></li>
-        </ul>
-      </div>
-    </div>
-  </div>
-  <div class="frame footer-legal">
-    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
-  </div>
+  <p class="footer-fine">Version 1.0 · JavaScript-free site · Site last updated 2026-12-25</p>
+  <p class="footer-fine">Full technical details in the <a href="https://github.com/samritzenthaler/stainless-linux">GitHub repository</a></p>
+  <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 Samuel Ritzenthaler</p>
 </footer>
 
 </body>
