@@ -37,40 +37,40 @@ safe_name() {
 }
 
 manifest_get() {
-  file=$1
-  key=$2
-  [ -f "$file" ] || return 1
-  sed -n "s/^$key=//p" "$file" | head -n 1
+  mg_file=$1
+  mg_key=$2
+  [ -f "$mg_file" ] || return 1
+  sed -n "s/^$mg_key=//p" "$mg_file" | head -n 1
 }
 
 write_manifest() {
-  path=$1
-  name=$2
-  adapter=$3
-  version=$4
-  deps=$5
+  wm_path=$1
+  wm_name=$2
+  wm_adapter=$3
+  wm_version=$4
+  wm_deps=$5
   {
     echo "schema=1"
-    echo "name=$name"
-    echo "adapter=$adapter"
-    echo "version=$version"
-    echo "deps=$deps"
+    echo "name=$wm_name"
+    echo "adapter=$wm_adapter"
+    echo "version=$wm_version"
+    echo "deps=$wm_deps"
     echo "created_at_utc=$(now_utc)"
-  } > "$path"
+  } > "$wm_path"
 }
 
 load_adapter() {
   adapter=$1
-  file=
+  la_file=
   case "$adapter" in
-    apt) file="$ADAPTERS_DIR/apt-dpkg.sh" ;;
-    appimage) file="$ADAPTERS_DIR/appimage.sh" ;;
-    flatpak) file="$ADAPTERS_DIR/flatpak.sh" ;;
+    apt) la_file="$ADAPTERS_DIR/apt-dpkg.sh" ;;
+    appimage) la_file="$ADAPTERS_DIR/appimage.sh" ;;
+    flatpak) la_file="$ADAPTERS_DIR/flatpak.sh" ;;
     *) die "unknown adapter: $adapter (expected apt, appimage or flatpak)" ;;
   esac
-  [ -f "$file" ] || die "adapter not installed: $adapter ($file)"
+  [ -f "$la_file" ] || die "adapter not installed: $adapter ($la_file)"
   # shellcheck disable=SC1090
-  . "$file"
+  . "$la_file"
   CURRENT_ADAPTER=$adapter
 }
 
@@ -86,27 +86,27 @@ adapter_for_file() {
 # --- shared dependency reference counting -----------------------------------
 dep_version() { cat "$SHARED_DIR/$1/version" 2>/dev/null || echo unknown; }
 dep_refs() {
-  v=$(cat "$SHARED_DIR/$1/refs" 2>/dev/null || echo 0)
-  case "$v" in ''|*[!0-9]*) v=0 ;; esac
-  echo "$v"
+  dr_v=$(cat "$SHARED_DIR/$1/refs" 2>/dev/null || echo 0)
+  case "$dr_v" in ''|*[!0-9]*) dr_v=0 ;; esac
+  echo "$dr_v"
 }
 dep_inc_ref() {
-  name=$1
-  [ -d "$SHARED_DIR/$name" ] || die "shared dependency missing: $name"
-  refs=$(dep_refs "$name")
-  echo $((refs + 1)) > "$SHARED_DIR/$name/refs"
-  echo "refs $name=$(dep_refs "$name")"
+  di_name=$1
+  [ -d "$SHARED_DIR/$di_name" ] || die "shared dependency missing: $di_name"
+  di_refs=$(dep_refs "$di_name")
+  echo $((di_refs + 1)) > "$SHARED_DIR/$di_name/refs"
+  echo "refs $di_name=$(dep_refs "$di_name")"
 }
 dep_dec_ref() {
-  name=$1
-  [ -d "$SHARED_DIR/$name" ] || return 0
-  refs=$(dep_refs "$name")
-  if [ "$refs" -le 1 ]; then
-    rm -rf "$SHARED_DIR/$name"
-    echo "shared-dep removed $name refs=0"
+  dd_name=$1
+  [ -d "$SHARED_DIR/$dd_name" ] || return 0
+  dd_refs=$(dep_refs "$dd_name")
+  if [ "$dd_refs" -le 1 ]; then
+    rm -rf "$SHARED_DIR/$dd_name"
+    echo "shared-dep removed $dd_name refs=0"
   else
-    echo $((refs - 1)) > "$SHARED_DIR/$name/refs"
-    echo "refs $name=$(dep_refs "$name")"
+    echo $((dd_refs - 1)) > "$SHARED_DIR/$dd_name/refs"
+    echo "refs $dd_name=$(dep_refs "$dd_name")"
   fi
 }
 
@@ -220,13 +220,13 @@ cmd_install() {
 }
 
 remove_box() {
-  name=$1
-  manifest="$BOXES_DIR/$name/manifest"
-  [ -f "$manifest" ] || die "no such box: $name"
-  deps=$(manifest_get "$manifest" deps)
-  for d in $deps; do dep_dec_ref "$d"; done
-  rm -rf "$BOXES_DIR/$name"
-  echo "removed box=$name"
+  rb_name=$1
+  rb_manifest="$BOXES_DIR/$rb_name/manifest"
+  [ -f "$rb_manifest" ] || die "no such box: $rb_name"
+  rb_deps=$(manifest_get "$rb_manifest" deps)
+  for rb_d in $rb_deps; do dep_dec_ref "$rb_d"; done
+  rm -rf "$BOXES_DIR/$rb_name"
+  echo "removed box=$rb_name"
 }
 
 cmd_remove() {
@@ -354,11 +354,11 @@ cmd_pack() {
 cmd_put_away() {
   [ -n "${1:-}" ] || die "usage: stainless-store put-away BOX"
   ensure_store
-  name=$1
-  out=$(pack_box "$name")
-  unpack_bundle "$out" >/dev/null
-  remove_box "$name" >/dev/null
-  echo "put-away box=$name bundle=$out"
+  pa_name=$1
+  pa_out=$(pack_box "$pa_name")
+  unpack_bundle "$pa_out" >/dev/null
+  remove_box "$pa_name" >/dev/null
+  echo "put-away box=$pa_name bundle=$pa_out"
 }
 
 cmd_restore() {
