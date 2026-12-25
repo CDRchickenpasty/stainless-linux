@@ -1,0 +1,552 @@
+# Stainless Linux · stainless-store (Boxes + unified store CLI)
+#
+# Each application lives in its own Box under the persistent store:
+#   boxes/<name>/root      application files (separate root per box)
+#   boxes/<name>/manifest  name, adapter, version, dependency list
+#   shared/<dep>/root      shared dependency files, reference-counted (refs)
+#   bundles/*.box          verified offline Box bundles (tar.gz + sha256 sidecar)
+#   incoming/*.box         bundles waiting for manual/automatic update apply
+#   settings               updates=manual (default) | automatic
+#
+# Adapters live in core/adapters/ and are installed next to the CLI in
+# /usr/local/lib/stainless/adapters; APT/dpkg is the primary adapter, with
+# Flatpak and AppImage adapters shipped alongside.
+set -eu
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+STORE_ROOT=${STAINLESS_STORE_ROOT:-/stainless/appdata/store}
+ADAPTERS_DIR=${STAINLESS_ADAPTERS_DIR:-/usr/local/lib/stainless/adapters}
+BOXES_DIR=$STORE_ROOT/boxes
+SHARED_DIR=$STORE_ROOT/shared
+BUNDLES_DIR=$STORE_ROOT/bundles
+INCOMING_DIR=$STORE_ROOT/incoming
+SETTINGS=$STORE_ROOT/settings
+CURRENT_ADAPTER=
+
+die() { echo "stainless-store: $*" >&2; exit 1; }
+now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown; }
+
+ensure_store() {
+  mkdir -p "$BOXES_DIR" "$SHARED_DIR" "$BUNDLES_DIR" "$INCOMING_DIR"
+  [ -f "$SETTINGS" ] || printf 'updates=manual\n' > "$SETTINGS"
+}
+
+safe_name() {
+  printf '%s' "$1" | tr -c 'A-Za-z0-9._+-' '-' | sed 's/^-*//; s/-*$//'
+}
+
+manifest_get() {
+  file=$1
+  key=$2
+  [ -f "$file" ] || return 1
+  sed -n "s/^$key=//p" "$file" | head -n 1
+}
+
+write_manifest() {
+  path=$1
+  name=$2
+  adapter=$3
+  version=$4
+  deps=$5
+  {
+    echo "schema=1"
+    echo "name=$name"
+    echo "adapter=$adapter"
+    echo "version=$version"
+    echo "deps=$deps"
+    echo "created_at_utc=$(now_utc)"
+  } > "$path"
+}
+
+load_adapter() {
+  adapter=$1
+  file=
+  case "$adapter" in
+    apt) file="$ADAPTERS_DIR/apt-dpkg.sh" ;;
+    appimage) file="$ADAPTERS_DIR/appimage.sh" ;;
+    flatpak) file="$ADAPTERS_DIR/flatpak.sh" ;;
+    *) die "unknown adapter: $adapter (expected apt, appimage or flatpak)" ;;
+  esac
+  [ -f "$file" ] || die "adapter not installed: $adapter ($file)"
+  # shellcheck disable=SC1090
+  . "$file"
+  CURRENT_ADAPTER=$adapter
+}
+
+adapter_for_file() {
+  case "$1" in
+    *.deb) echo apt ;;
+    *.AppImage|*.appimage) echo appimage ;;
+    *.flatpak) echo flatpak ;;
+    *) die "cannot determine adapter for $1; pass --adapter apt|appimage|flatpak" ;;
+  esac
+}
+
+# --- shared dependency reference counting -----------------------------------
+dep_version() { cat "$SHARED_DIR/$1/version" 2>/dev/null || echo unknown; }
+dep_refs() {
+  v=$(cat "$SHARED_DIR/$1/refs" 2>/dev/null || echo 0)
+  case "$v" in ''|*[!0-9]*) v=0 ;; esac
+  echo "$v"
+}
+dep_inc_ref() {
+  name=$1
+  [ -d "$SHARED_DIR/$name" ] || die "shared dependency missing: $name"
+  refs=$(dep_refs "$name")
+  echo $((refs + 1)) > "$SHARED_DIR/$name/refs"
+  echo "refs $name=$(dep_refs "$name")"
+}
+dep_dec_ref() {
+  name=$1
+  [ -d "$SHARED_DIR/$name" ] || return 0
+  refs=$(dep_refs "$name")
+  if [ "$refs" -le 1 ]; then
+    rm -rf "$SHARED_DIR/$name"
+    echo "shared-dep removed $name refs=0"
+  else
+    echo $((refs - 1)) > "$SHARED_DIR/$name/refs"
+    echo "refs $name=$(dep_refs "$name")"
+  fi
+}
+
+# Resolve dependency names recursively against existing shared deps or the
+# additional local artifacts supplied on the command line. Writes the full
+# closure (one dependency per line) to $3.
+resolve_closure() {
+  primary_deps=$1
+  pool=$2
+  out=$3
+  tmp=$(mktemp -d)
+  : > "$tmp/queue"
+  : > "$tmp/closure"
+  for d in $primary_deps; do printf '%s\n' "$d" >> "$tmp/queue"; done
+  while [ -s "$tmp/queue" ]; do
+    dep=$(head -n 1 "$tmp/queue")
+    sed -i '1d' "$tmp/queue"
+    if [ -d "$SHARED_DIR/$dep" ]; then
+      exist_ver=$(dep_version "$dep")
+      for f in $pool; do
+        [ -f "$f" ] || continue
+        adapter_parse_package "$f" || continue
+        if [ "$PKG_NAME" = "$dep" ] && [ "$PKG_VERSION" != "$exist_ver" ]; then
+          rm -rf "$tmp"
+          die "shared dependency $dep is $exist_ver, provided $PKG_VERSION"
+        fi
+      done
+      grep -qxF "$dep" "$tmp/closure" || echo "$dep" >> "$tmp/closure"
+      continue
+    fi
+    found=
+    dep_ver=unknown
+    dep_deps=
+    for f in $pool; do
+      [ -f "$f" ] || continue
+      adapter_parse_package "$f" || continue
+      if [ "$PKG_NAME" = "$dep" ]; then
+        found=$f
+        dep_ver=$PKG_VERSION
+        dep_deps=$PKG_DEPS
+        break
+      fi
+    done
+    [ -n "$found" ] || { rm -rf "$tmp"; die "missing dependency: $dep"; }
+    mkdir -p "$SHARED_DIR/$dep/root"
+    adapter_extract_package "$found" "$SHARED_DIR/$dep/root"
+    printf '%s\n' "$dep_ver" > "$SHARED_DIR/$dep/version"
+    echo 0 > "$SHARED_DIR/$dep/refs"
+    grep -qxF "$dep" "$tmp/closure" || echo "$dep" >> "$tmp/closure"
+    for d in $dep_deps; do
+      grep -qxF "$d" "$tmp/closure" || printf '%s\n' "$d" >> "$tmp/queue"
+    done
+  done
+  LC_ALL=C sort -u "$tmp/closure" > "$out"
+  rm -rf "$tmp"
+}
+
+deps_join() {
+  tr '\n' ' ' < "$1" | sed 's/[[:space:]]*$//'
+}
+
+in_list() {
+  needle=$1
+  shift
+  for value in $*; do
+    [ "$value" = "$needle" ] && return 0
+  done
+  return 1
+}
+
+# --- commands ----------------------------------------------------------------
+cmd_install() {
+  name=
+  adapter=
+  primary=
+  pool=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --name) [ $# -ge 2 ] || die "--name needs a value"; name=$2; shift 2 ;;
+      --adapter) [ $# -ge 2 ] || die "--adapter needs a value"; adapter=$2; shift 2 ;;
+      --*) die "unknown option: $1" ;;
+      *)
+        if [ -z "$primary" ]; then primary=$1; else pool="$pool $1"; fi
+        shift
+        ;;
+    esac
+  done
+  [ -n "$primary" ] || die "usage: stainless-store install [--name NAME] [--adapter apt|appimage|flatpak] ARTIFACT [DEPENDENCY_ARTIFACT...]"
+  [ -f "$primary" ] || die "artifact not found: $primary"
+  [ -n "$adapter" ] || adapter=$(adapter_for_file "$primary")
+  load_adapter "$adapter"
+  adapter_parse_primary "$primary"
+  [ -n "${P_NAME:-}" ] || die "adapter $adapter did not report a package name"
+  [ -n "$name" ] || name=$(safe_name "$P_NAME")
+  [ -n "$name" ] || die "invalid box name"
+  case "$name" in */*|.*) die "invalid box name: $name" ;; esac
+  ensure_store
+  [ ! -e "$BOXES_DIR/$name" ] || die "box already exists: $name"
+  closure="$STORE_ROOT/.closure.$$"
+  resolve_closure "${P_DEPS:-}" "$pool" "$closure"
+  mkdir -p "$BOXES_DIR/$name/root"
+  adapter_extract_primary "$primary" "$BOXES_DIR/$name/root"
+  deps=$(deps_join "$closure")
+  write_manifest "$BOXES_DIR/$name/manifest" "$name" "$adapter" "${P_VERSION:-1.0}" "$deps"
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    dep_inc_ref "$d"
+  done < "$closure"
+  rm -f "$closure"
+  echo "installed box=$name adapter=$adapter version=${P_VERSION:-1.0}${deps:+ deps=$deps}"
+}
+
+remove_box() {
+  name=$1
+  manifest="$BOXES_DIR/$name/manifest"
+  [ -f "$manifest" ] || die "no such box: $name"
+  deps=$(manifest_get "$manifest" deps)
+  for d in $deps; do dep_dec_ref "$d"; done
+  rm -rf "$BOXES_DIR/$name"
+  echo "removed box=$name"
+}
+
+cmd_remove() {
+  [ -n "${1:-}" ] || die "usage: stainless-store remove BOX"
+  ensure_store
+  remove_box "$1"
+}
+
+cmd_list() {
+  ensure_store
+  found=0
+  for dir in "$BOXES_DIR"/*; do
+    [ -d "$dir" ] || continue
+    manifest="$dir/manifest"
+    [ -f "$manifest" ] || continue
+    found=1
+    name=$(manifest_get "$manifest" name)
+    adapter=$(manifest_get "$manifest" adapter)
+    version=$(manifest_get "$manifest" version)
+    deps=$(manifest_get "$manifest" deps)
+    printf 'box=%s adapter=%s version=%s deps=%s\n' "$name" "$adapter" "$version" "${deps:-none}"
+  done
+  [ "$found" = 1 ] || echo "no boxes"
+}
+
+cmd_status() {
+  [ -n "${1:-}" ] || die "usage: stainless-store status BOX"
+  ensure_store
+  manifest="$BOXES_DIR/$1/manifest"
+  [ -f "$manifest" ] || die "no such box: $1"
+  cat "$manifest"
+}
+
+cmd_deps() {
+  ensure_store
+  found=0
+  for dir in "$SHARED_DIR"/*; do
+    [ -d "$dir" ] || continue
+    found=1
+    name=$(basename "$dir")
+    printf 'dep=%s version=%s refs=%s\n' "$name" "$(dep_version "$name")" "$(dep_refs "$name")"
+  done
+  [ "$found" = 1 ] || echo "no shared dependencies"
+}
+
+pack_box() {
+  name=$1
+  dest=${2:-}
+  manifest="$BOXES_DIR/$name/manifest"
+  [ -f "$manifest" ] || die "no such box: $name"
+  version=$(manifest_get "$manifest" version)
+  deps=$(manifest_get "$manifest" deps)
+  [ -n "$dest" ] || dest="$BUNDLES_DIR/${name}-${version}.box"
+  mkdir -p "$(dirname "$dest")"
+  tmp=$(mktemp -d)
+  mkdir -p "$tmp/payload"
+  cp "$manifest" "$tmp/manifest"
+  cp -a "$BOXES_DIR/$name/root" "$tmp/payload/box"
+  for d in $deps; do
+    [ -d "$SHARED_DIR/$d/root" ] || { rm -rf "$tmp"; die "shared dependency missing while packing: $d"; }
+    mkdir -p "$tmp/payload/deps/$d"
+    cp -a "$SHARED_DIR/$d/root" "$tmp/payload/deps/$d/root"
+    cp "$SHARED_DIR/$d/version" "$tmp/payload/deps/$d/version"
+  done
+  (
+    cd "$tmp"
+    : > checksums.sha256
+    find payload -type f -print | LC_ALL=C sort | while IFS= read -r f; do
+      sha256sum "$f" >> checksums.sha256
+    done
+  )
+  tar -czf "$dest" -C "$tmp" .
+  rm -rf "$tmp"
+  sha256sum "$dest" > "$dest.sha256"
+  echo "$dest"
+}
+
+# Verify sidecar, archive structure, payload checksums and manifest; extracts
+# into $2 when given. Sets BUNDLE_NAME / BUNDLE_VERSION / BUNDLE_DEPS.
+unpack_bundle() {
+  bundle=$1
+  dest=${2:-}
+  [ -f "$bundle" ] || die "bundle not found: $bundle"
+  [ -f "$bundle.sha256" ] || die "bundle checksum sidecar missing: $bundle.sha256"
+  expected=$(awk '{print $1}' "$bundle.sha256" | head -n 1)
+  actual=$(sha256sum "$bundle" | awk '{print $1}')
+  [ "$expected" = "$actual" ] || die "bundle checksum mismatch: $bundle"
+  tmp=${dest:-$(mktemp -d)}
+  mkdir -p "$tmp"
+  if ! tar -xzf "$bundle" -C "$tmp" 2>/dev/null; then
+    [ -z "$dest" ] && rm -rf "$tmp"
+    die "bundle archive is corrupt: $bundle"
+  fi
+  if [ ! -f "$tmp/manifest" ] || [ ! -f "$tmp/checksums.sha256" ] || [ ! -d "$tmp/payload/box" ]; then
+    [ -z "$dest" ] && rm -rf "$tmp"
+    die "bundle structure is invalid: $bundle"
+  fi
+  if ! (cd "$tmp" && sha256sum -c checksums.sha256 >/dev/null 2>&1); then
+    [ -z "$dest" ] && rm -rf "$tmp"
+    die "bundle payload checksum mismatch: $bundle"
+  fi
+  BUNDLE_NAME=$(manifest_get "$tmp/manifest" name)
+  BUNDLE_VERSION=$(manifest_get "$tmp/manifest" version)
+  BUNDLE_ADAPTER=$(manifest_get "$tmp/manifest" adapter)
+  BUNDLE_DEPS=$(manifest_get "$tmp/manifest" deps)
+  BUNDLE_SHA=$actual
+  if [ -z "$dest" ]; then
+    echo "verify ok name=$BUNDLE_NAME adapter=$BUNDLE_ADAPTER version=$BUNDLE_VERSION deps=${BUNDLE_DEPS:-none} sha256=$BUNDLE_SHA"
+    rm -rf "$tmp"
+  fi
+}
+
+cmd_verify() {
+  [ -n "${1:-}" ] || die "usage: stainless-store verify BUNDLE"
+  unpack_bundle "$1"
+}
+
+cmd_pack() {
+  [ -n "${1:-}" ] || die "usage: stainless-store pack BOX [DEST]"
+  ensure_store
+  out=$(pack_box "$1" "${2:-}")
+  echo "packed bundle=$out"
+}
+
+cmd_put_away() {
+  [ -n "${1:-}" ] || die "usage: stainless-store put-away BOX"
+  ensure_store
+  name=$1
+  out=$(pack_box "$name")
+  unpack_bundle "$out" >/dev/null
+  remove_box "$name" >/dev/null
+  echo "put-away box=$name bundle=$out"
+}
+
+cmd_restore() {
+  [ -n "${1:-}" ] || die "usage: stainless-store restore BUNDLE"
+  bundle=$1
+  ensure_store
+  tmp=$(mktemp -d)
+  unpack_bundle "$bundle" "$tmp"
+  name=$BUNDLE_NAME
+  [ -n "$name" ] || { rm -rf "$tmp"; die "bundle manifest has no name"; }
+  [ ! -e "$BOXES_DIR/$name" ] || { rm -rf "$tmp"; die "box already exists: $name"; }
+  mkdir -p "$BOXES_DIR/$name/root"
+  cp -a "$tmp/payload/box/." "$BOXES_DIR/$name/root/"
+  cp "$tmp/manifest" "$BOXES_DIR/$name/manifest"
+  for d in $BUNDLE_DEPS; do
+    bver=$(cat "$tmp/payload/deps/$d/version" 2>/dev/null || echo unknown)
+    if [ -d "$SHARED_DIR/$d" ]; then
+      ever=$(dep_version "$d")
+      if [ "$bver" != "$ever" ]; then
+        rm -rf "$BOXES_DIR/$name" "$tmp"
+        die "shared dependency version mismatch for $d: store=$ever bundle=$bver"
+      fi
+      dep_inc_ref "$d" >/dev/null
+    else
+      [ -d "$tmp/payload/deps/$d/root" ] || { rm -rf "$BOXES_DIR/$name" "$tmp"; die "bundle missing dependency payload: $d"; }
+      mkdir -p "$SHARED_DIR/$d/root"
+      cp -a "$tmp/payload/deps/$d/root/." "$SHARED_DIR/$d/root/"
+      cp "$tmp/payload/deps/$d/version" "$SHARED_DIR/$d/version"
+      echo 0 > "$SHARED_DIR/$d/refs"
+      dep_inc_ref "$d" >/dev/null
+    fi
+  done
+  rm -rf "$tmp"
+  echo "restored box=$name adapter=$BUNDLE_ADAPTER version=$BUNDLE_VERSION deps=${BUNDLE_DEPS:-none}"
+}
+
+cmd_update() {
+  [ $# -ge 2 ] || die "usage: stainless-store update BOX ARTIFACT [DEPENDENCY_ARTIFACT...]"
+  target=$1
+  shift
+  ensure_store
+  manifest="$BOXES_DIR/$target/manifest"
+  [ -f "$manifest" ] || die "no such box: $target"
+  adapter=$(manifest_get "$manifest" adapter)
+  load_adapter "$adapter"
+  primary=$1
+  shift
+  pool="$*"
+  [ -f "$primary" ] || die "artifact not found: $primary"
+  adapter_parse_primary "$primary"
+  new_name=$(safe_name "$P_NAME")
+  [ "$new_name" = "$target" ] || die "artifact package $new_name does not match box $target"
+  closure="$STORE_ROOT/.closure.$$"
+  resolve_closure "${P_DEPS:-}" "$pool" "$closure"
+  new_deps=$(deps_join "$closure")
+  newroot=$(mktemp -d)
+  adapter_extract_primary "$primary" "$newroot"
+  old_deps=$(manifest_get "$manifest" deps)
+  # add references for new dependencies not previously used by this box
+  for d in $new_deps; do
+    if ! in_list "$d" $old_deps; then dep_inc_ref "$d" >/dev/null; fi
+  done
+  rm -rf "$BOXES_DIR/$target/root"
+  mkdir -p "$BOXES_DIR/$target"
+  mv "$newroot" "$BOXES_DIR/$target/root"
+  write_manifest "$manifest" "$target" "$adapter" "${P_VERSION:-1.0}" "$new_deps"
+  for d in $old_deps; do
+    if ! in_list "$d" $new_deps; then dep_dec_ref "$d" >/dev/null; fi
+  done
+  rm -f "$closure"
+  echo "updated box=$target adapter=$adapter version=${P_VERSION:-1.0} deps=${new_deps:-none}"
+}
+
+# --- update policy (manual by default; independent switch) ------------------
+update_mode() {
+  if [ -f "$SETTINGS" ]; then
+    val=$(sed -n 's/^updates=//p' "$SETTINGS" | head -n 1)
+    case "$val" in automatic) echo automatic; return ;; esac
+  fi
+  echo manual
+}
+
+set_update_mode() {
+  mode=$1
+  case "$mode" in manual|automatic) ;; *) die "updates mode must be manual or automatic" ;; esac
+  ensure_store
+  tmp="$SETTINGS.tmp.$$"
+  printf 'updates=%s\n' "$mode" > "$tmp"
+  mv "$tmp" "$SETTINGS"
+  echo "updates_mode=$mode"
+}
+
+apply_incoming() {
+  moved=0
+  for bundle in "$INCOMING_DIR"/*.box; do
+    [ -f "$bundle" ] || continue
+    tmp=$(mktemp -d)
+    if ! unpack_bundle "$bundle" "$tmp"; then rm -rf "$tmp"; continue; fi
+    name=$BUNDLE_NAME
+    if [ -e "$BOXES_DIR/$name" ]; then remove_box "$name" >/dev/null; fi
+    mkdir -p "$BOXES_DIR/$name/root"
+    cp -a "$tmp/payload/box/." "$BOXES_DIR/$name/root/"
+    cp "$tmp/manifest" "$BOXES_DIR/$name/manifest"
+    for d in $BUNDLE_DEPS; do
+      if [ -d "$SHARED_DIR/$d" ]; then
+        dep_inc_ref "$d" >/dev/null
+      else
+        mkdir -p "$SHARED_DIR/$d/root"
+        cp -a "$tmp/payload/deps/$d/root/." "$SHARED_DIR/$d/root/"
+        cp "$tmp/payload/deps/$d/version" "$SHARED_DIR/$d/version"
+        echo 0 > "$SHARED_DIR/$d/refs"
+        dep_inc_ref "$d" >/dev/null
+      fi
+    done
+    rm -rf "$tmp"
+    dest="$BUNDLES_DIR/$(basename "$bundle")"
+    mv "$bundle" "$dest"
+    if [ -f "$bundle.sha256" ]; then mv "$bundle.sha256" "$dest.sha256"; fi
+    moved=$((moved + 1))
+    echo "auto-updated box=$name version=$BUNDLE_VERSION"
+  done
+  echo "auto-update applied=$moved"
+}
+
+cmd_updates() {
+  sub=${1:-status}
+  shift 2>/dev/null || true
+  case "$sub" in
+    status)
+      ensure_store
+      pending=0
+      for b in "$INCOMING_DIR"/*.box; do [ -f "$b" ] && pending=$((pending + 1)); done
+      echo "updates=$(update_mode) pending=$pending"
+      ;;
+    mode)
+      [ -n "${1:-}" ] || die "usage: stainless-store updates mode manual|automatic"
+      set_update_mode "$1"
+      ;;
+    auto)
+      ensure_store
+      mode=$(update_mode)
+      if [ "$mode" != automatic ]; then
+        echo "auto-update skipped mode=manual"
+        exit 0
+      fi
+      apply_incoming
+      ;;
+    *)
+      die "usage: stainless-store updates status|mode manual|automatic|auto"
+      ;;
+  esac
+}
+
+usage() {
+  cat <<'EOF'
+usage: stainless-store <command> [args]
+
+  install [--name NAME] [--adapter apt|appimage|flatpak] ARTIFACT [DEPS...]
+                                   install an app into its own box (offline)
+  list                             list installed boxes
+  status BOX                       show a box manifest
+  deps                             list shared dependencies with reference counts
+  pack BOX [DEST]                  pack a box and its shared deps into an offline bundle
+  verify BUNDLE                    verify bundle archive, sidecar and payload checksums
+  put-away BOX                     pack BOX offline then remove its active files
+  restore BUNDLE                   restore a box and shared deps from an offline bundle
+  remove BOX                       remove an active box (shared deps kept while referenced)
+  update BOX ARTIFACT [DEPS...]    manually update a box from a new artifact
+  updates status                   show update mode (manual default) and pending bundles
+  updates mode manual|automatic    toggle the independent auto-update switch
+  updates auto                     apply incoming/*.box only when mode=automatic
+EOF
+}
+
+cmd=${1:-}
+shift 2>/dev/null || true
+case "$cmd" in
+  install) cmd_install "$@" ;;
+  list) cmd_list ;;
+  status) cmd_status "$@" ;;
+  deps) cmd_deps ;;
+  pack) cmd_pack "$@" ;;
+  verify) cmd_verify "$@" ;;
+  put-away) cmd_put_away "$@" ;;
+  restore) cmd_restore "$@" ;;
+  remove) cmd_remove "$@" ;;
+  update) cmd_update "$@" ;;
+  updates) cmd_updates "$@" ;;
+  ""|-h|--help|help) usage; [ -n "$cmd" ] || exit 2 ;;
+  *) usage >&2; exit 2 ;;
+esac

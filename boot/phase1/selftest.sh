@@ -249,6 +249,153 @@ else
   bad recovery_sentinel "stainless-txn CLI missing"
 fi
 
+# --- Boxes store: APT/dpkg, adapters, offline round-trip, refcounts ----------
+STORE=/usr/local/bin/stainless-store
+if [ -x "$STORE" ] && command -v dpkg-deb >/dev/null 2>&1; then
+  SROOT=/tmp/stainless-store-selftest
+  FIX=/tmp/stainless-store-fixtures
+  rm -rf "$SROOT" "$FIX"
+  mkdir -p "$FIX"
+  scmd() { STAINLESS_STORE_ROOT="$SROOT" "$STORE" "$@"; }
+  make_fixture_deb() {
+    name=$1
+    version=$2
+    depends=$3
+    relpath=$4
+    content=$5
+    d="$FIX/$name-$version"
+    mkdir -p "$d/DEBIAN" "$(dirname "$d/$relpath")"
+    {
+      echo "Package: $name"
+      echo "Version: $version"
+      echo "Architecture: all"
+      echo "Maintainer: Stainless Linux <root@localhost>"
+      if [ -n "$depends" ]; then echo "Depends: $depends"; fi
+      echo "Description: Stainless Boxes guest fixture $name $version"
+    } > "$d/DEBIAN/control"
+    printf '%s\n' "$content" > "$d/$relpath"
+    dpkg-deb --build "$d" "$FIX/$name-$version.deb" >/dev/null 2>&1
+  }
+  FIXOK=1
+  make_fixture_deb libshared 1.0 "" usr/lib/libshared/shared.txt "shared-v1" || FIXOK=0
+  make_fixture_deb app-a 1.0 "libshared" usr/bin/app-a "app-a-v1" || FIXOK=0
+  make_fixture_deb app-a 1.1 "libshared" usr/bin/app-a "app-a-v11" || FIXOK=0
+  make_fixture_deb app-b 1.0 "libshared" usr/bin/app-b "app-b-v1" || FIXOK=0
+  if [ "$FIXOK" = 1 ] \
+     && scmd install --adapter apt "$FIX/app-a-1.0.deb" "$FIX/libshared-1.0.deb" >/dev/null 2>&1 \
+     && [ -f "$SROOT/boxes/app-a/root/usr/bin/app-a" ] \
+     && grep -q 'shared-v1' "$SROOT/shared/libshared/root/usr/lib/libshared/shared.txt" \
+     && [ "$(cat "$SROOT/shared/libshared/refs" 2>/dev/null)" = "1" ] \
+     && scmd list 2>/dev/null | grep -q 'box=app-a adapter=apt version=1.0 deps=libshared'; then
+    ok boxes_apt_install
+  else
+    bad boxes_apt_install "APT/dpkg adapter install or dependency resolution failed"
+  fi
+  if scmd install "$FIX/app-b-1.0.deb" >/dev/null 2>&1 \
+     && [ -f "$SROOT/boxes/app-b/root/usr/bin/app-b" ] \
+     && [ -f "$SROOT/boxes/app-a/root/usr/bin/app-a" ] \
+     && [ ! -e "$SROOT/boxes/app-b/root/usr/bin/app-a" ] \
+     && [ "$(cat "$SROOT/shared/libshared/refs" 2>/dev/null)" = "2" ]; then
+    ok boxes_separate
+  else
+    bad boxes_separate "separate box roots or shared dependency reuse failed"
+  fi
+  BUNDLE=$SROOT/bundles/app-a-1.0.box
+  if scmd put-away app-a >/dev/null 2>&1 \
+     && [ -f "$BUNDLE" ] && [ -f "$BUNDLE.sha256" ] \
+     && [ ! -e "$SROOT/boxes/app-a" ] \
+     && [ -d "$SROOT/shared/libshared" ] \
+     && [ "$(cat "$SROOT/shared/libshared/refs" 2>/dev/null)" = "1" ]; then
+    ok boxes_put_away
+  else
+    bad boxes_put_away "put-away did not pack/remove box or keep shared dep"
+  fi
+  if scmd verify "$BUNDLE" >/dev/null 2>&1; then
+    cp "$BUNDLE" "$FIX/tampered.box"
+    cp "$BUNDLE.sha256" "$FIX/tampered.box.sha256"
+    printf 'tamper\n' >> "$FIX/tampered.box"
+    if scmd verify "$FIX/tampered.box" >/dev/null 2>&1; then
+      bad boxes_verify "tampered bundle unexpectedly verified"
+    else
+      ok boxes_verify
+    fi
+  else
+    bad boxes_verify "valid bundle failed verification"
+  fi
+  if scmd remove app-b >/dev/null 2>&1 \
+     && [ ! -e "$SROOT/shared/libshared" ] \
+     && [ ! -e "$SROOT/boxes/app-b" ]; then
+    ok boxes_shared_dep_refcount
+  else
+    bad boxes_shared_dep_refcount "shared dependency not removed at refs=0"
+  fi
+  if scmd restore "$BUNDLE" >/dev/null 2>&1 \
+     && [ "$(cat "$SROOT/boxes/app-a/root/usr/bin/app-a" 2>/dev/null)" = "app-a-v1" ] \
+     && [ "$(cat "$SROOT/shared/libshared/refs" 2>/dev/null)" = "1" ] \
+     && grep -q 'shared-v1' "$SROOT/shared/libshared/root/usr/lib/libshared/shared.txt"; then
+    ok boxes_restore
+  else
+    bad boxes_restore "offline restore did not rebuild box and shared dep"
+  fi
+  cat > "$FIX/demo-app-1.2.AppImage" <<'EOF'
+#!/bin/sh
+if [ "$1" = "--appimage-extract" ]; then
+  mkdir -p squashfs-root
+  printf 'AppRun demo\n' > squashfs-root/AppRun
+  printf 'demo-payload\n' > squashfs-root/demo.txt
+  exit 0
+fi
+exit 0
+EOF
+  chmod 0755 "$FIX/demo-app-1.2.AppImage"
+  printf 'flatpak-demo-bundle\n' > "$FIX/demo.flatpak"
+  if scmd install "$FIX/demo-app-1.2.AppImage" >/dev/null 2>&1 \
+     && scmd list 2>/dev/null | grep -q 'box=demo-app adapter=appimage version=1.2' \
+     && { [ -f "$SROOT/boxes/demo-app/root/AppRun" ] || [ -f "$SROOT/boxes/demo-app/root/opt/apps/demo-app/demo-app-1.2.AppImage" ]; } \
+     && scmd install "$FIX/demo.flatpak" >/dev/null 2>&1 \
+     && [ -f "$SROOT/boxes/demo/root/opt/flatpak/demo.flatpak" ] \
+     && scmd list 2>/dev/null | grep -q 'box=demo adapter=flatpak'; then
+    ok boxes_adapters
+  else
+    bad boxes_adapters "AppImage or Flatpak adapter failed"
+  fi
+  UOK=1
+  case "$(scmd updates status 2>/dev/null)" in *updates=manual*) ;; *) UOK=0 ;; esac
+  scmd update app-a "$FIX/app-a-1.1.deb" >/dev/null 2>&1 || UOK=0
+  [ "$(cat "$SROOT/boxes/app-a/root/usr/bin/app-a" 2>/dev/null)" = "app-a-v11" ] || UOK=0
+  grep -q '^version=1.1$' "$SROOT/boxes/app-a/manifest" 2>/dev/null || UOK=0
+  [ "$(cat "$SROOT/shared/libshared/refs" 2>/dev/null)" = "1" ] || UOK=0
+  scmd put-away app-a >/dev/null 2>&1 || UOK=0
+  NEWBUNDLE=$SROOT/bundles/app-a-1.1.box
+  [ -f "$NEWBUNDLE" ] || UOK=0
+  if [ -f "$NEWBUNDLE" ]; then
+    cp "$NEWBUNDLE" "$SROOT/incoming/app-a-1.1.box"
+    cp "$NEWBUNDLE.sha256" "$SROOT/incoming/app-a-1.1.box.sha256"
+  fi
+  scmd updates auto >/dev/null 2>&1 || UOK=0
+  [ ! -e "$SROOT/boxes/app-a" ] || UOK=0
+  scmd updates mode automatic >/dev/null 2>&1 || UOK=0
+  [ ! -e /stainless/config/system.stainless ] || UOK=0
+  scmd updates auto >/dev/null 2>&1 || UOK=0
+  [ "$(cat "$SROOT/boxes/app-a/root/usr/bin/app-a" 2>/dev/null)" = "app-a-v11" ] || UOK=0
+  case "$(scmd updates status 2>/dev/null)" in *updates=automatic*) ;; *) UOK=0 ;; esac
+  if [ "$UOK" = 1 ]; then
+    ok boxes_updates_default_switch
+  else
+    bad boxes_updates_default_switch "update mode/switch behavior failed"
+  fi
+  rm -rf "$SROOT" "$FIX"
+else
+  bad boxes_apt_install "store CLI or dpkg-deb missing"
+  bad boxes_separate "store CLI or dpkg-deb missing"
+  bad boxes_put_away "store CLI or dpkg-deb missing"
+  bad boxes_verify "store CLI or dpkg-deb missing"
+  bad boxes_shared_dep_refcount "store CLI or dpkg-deb missing"
+  bad boxes_restore "store CLI or dpkg-deb missing"
+  bad boxes_adapters "store CLI or dpkg-deb missing"
+  bad boxes_updates_default_switch "store CLI or dpkg-deb missing"
+fi
+
 # --- persistent configuration across reboot ----------------------------------
 TOKEN=stainless-persist-ok-1
 if [ -f /stainless/config/persist-token ]; then

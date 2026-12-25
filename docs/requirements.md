@@ -75,6 +75,14 @@ not CI-verified (see progress.md rule).
 | T-P2-04 | two consecutive failed boots enter safe mode; automatic rollback stays off by default | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (`safe_mode_after_two_failed_boots`, BIOS, 2 simulated failed boots) |
 | T-P2-05 | opt-in automatic_rollback restores the snapshot pair after two failed boots | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (`auto_rollback_after_two_failed_boots`, UEFI, 2 simulated failed boots) |
 | T-P2-06 | recovery-test target runs QEMU BIOS safe-mode and UEFI auto-rollback scenarios | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (7/7 checks PASS); phase1-desktop job 159913645799 |
+| T-B-01 | APT/dpkg adapter installs a local .deb into a box and resolves a local dependency | UNTESTED | serial log `boxes_apt_install=PASS` |
+| T-B-02 | separate boxes keep independent app roots while reusing a shared dependency | UNTESTED | serial log `boxes_separate=PASS` |
+| T-B-03 | shared dependency reference count keeps the dep while another box uses it and cleans it at refs=0 | UNTESTED | serial log `boxes_shared_dep_refcount=PASS` |
+| T-B-04 | put-away packs a verified offline bundle and removes the active box | UNTESTED | serial log `boxes_put_away=PASS` |
+| T-B-05 | bundle verify accepts the valid bundle and rejects a tampered bundle | UNTESTED | serial log `boxes_verify=PASS` |
+| T-B-06 | restore rebuilds the box and shared dependency offline from a bundle | UNTESTED | serial log `boxes_restore=PASS` |
+| T-B-07 | AppImage and Flatpak adapters install into separate boxes | UNTESTED | serial log `boxes_adapters=PASS` |
+| T-B-08 | updates are manual by default with an independent auto-update switch | UNTESTED | serial log `boxes_updates_default_switch=PASS` |
 
 | # | Decision (binding) | Component(s) | Acceptance criteria / test IDs | Status | Evidence |
 |---|---|---|---|---|---|

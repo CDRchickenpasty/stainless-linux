@@ -246,3 +246,34 @@ measured.
 - Verified on commit `f64ca6a` (CI job `phase1-desktop` 159913645799, 37m 17s; unit, Phase 0,
   storage and desktop jobs all PASS): 16/16 in-guest tests on the normal boots and 7/7 checks in
   `phase2-recovery.json`.
+
+## D-017 · Boxes store layout, shared dependency references and updates
+- Boxes live under the persistent store `/stainless/appdata/store` (overridable with
+  `STAINLESS_STORE_ROOT` for guest tests): each app gets `boxes/<name>/root` (its own separate
+  root) and a key=value `manifest` (adapter, package version, dependency list). Shared
+  dependencies live once in `shared/<dep>/root` with `version` and an integer `refs` count.
+  Installing a box increments `refs` for each dependency in its resolved closure; removing or
+  putting away a box decrements them and a shared dependency directory is deleted only when
+  `refs` reaches 0, so another box that still needs it keeps it.
+- `stainless-store` is the unified store CLI: `install`, `list`, `status`, `deps`, `pack`,
+  `verify`, `put-away`, `restore`, `remove`, `update` and `updates`. Offline bundles are
+  tar.gz archives containing the box manifest, its payload and copies of its shared
+  dependency payloads, with an internal `checksums.sha256` and an external `.sha256` sidecar;
+  `verify` checks the sidecar, archive structure and every payload file, and `restore` rebuilds
+  the box and shared dependency references offline.
+- Adapters are sourced from `core/adapters/` (installed to `/usr/local/lib/stainless/adapters`):
+  APT/dpkg is primary and resolves `Depends:` against existing shared deps or additional local
+  `.deb` artifacts via `dpkg-deb`; AppImage extracts with `--appimage-extract` when supported
+  (opaque fallback otherwise); Flatpak stores single-file `.flatpak` bundles as self-contained
+  offline boxes.
+- Updates are manual by default: the store settings file records `updates=manual` (switchable
+  to `automatic` with `stainless-store updates mode automatic`). The switch is stored only in
+  the store settings and is independent of the recipe's `automatic_rollback` flag; manual
+  `update BOX ARTIFACT` replaces a box while preserving shared dependency reference counts, and
+  `updates auto` applies `incoming/*.box` only when the switch is automatic.
+- Guest coverage: selftest builds local .deb fixtures (no network), installs app-a with
+  libshared, app-b reusing libshared (refs 2), puts app-a away (refs 1), verifies the bundle and
+  rejects a tampered copy, removes app-b (refs 0 -> shared dep cleaned), restores app-a offline
+  (refs 1), exercises AppImage/Flatpak adapters and checks the manual default plus independent
+  auto-update switch (T-B-01..08). Rootfs additions are small shell files with no new packages;
+  the root-image headroom assertion (T-P1-09) remains required in CI.

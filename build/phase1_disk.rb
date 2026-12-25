@@ -76,7 +76,11 @@ def overlay_rootfs(m, gen)
     "boot/phase1/selftest.sh" => ["usr/local/bin/stainless-selftest", 0o755],
     "boot/phase1/udhcpc.script" => ["etc/stainless/udhcpc.script", 0o755],
     "boot/phase1/xorg.conf" => ["etc/stainless/xorg.conf", 0o644],
-    "core/transactions/stainless-txn" => ["usr/local/bin/stainless-txn", 0o755]
+    "core/transactions/stainless-txn" => ["usr/local/bin/stainless-txn", 0o755],
+    "core/boxes/stainless-store" => ["usr/local/bin/stainless-store", 0o755],
+    "core/adapters/apt-dpkg.sh" => ["usr/local/lib/stainless/adapters/apt-dpkg.sh", 0o644],
+    "core/adapters/appimage.sh" => ["usr/local/lib/stainless/adapters/appimage.sh", 0o644],
+    "core/adapters/flatpak.sh" => ["usr/local/lib/stainless/adapters/flatpak.sh", 0o644]
   }
   scripts.each do |src, (dest, mode)|
     run!(NAME, root_cmd("install", "-D", "-m", format("%04o", mode), File.join(ROOT, src), File.join(ROOTFS, dest)))
@@ -370,6 +374,8 @@ def fresh?
             limine_stage + "/install.ok"]
   inputs += Dir[File.join(ROOT, "boot/phase1/**/*")].select { |p| File.file?(p) }
   inputs += Dir[File.join(ROOT, "core/transactions/**/*")].select { |p| File.file?(p) }
+  inputs += Dir[File.join(ROOT, "core/boxes/**/*")].select { |p| File.file?(p) }
+  inputs += Dir[File.join(ROOT, "core/adapters/**/*")].select { |p| File.file?(p) }
   inputs += Dir[File.join(OUT, "stage/desktop/bin/*")].select { |p| File.file?(p) }
   inputs.all? { |f| File.mtime(f) <= File.mtime(DISK_IMG) }
 end
