@@ -1,10 +1,7 @@
 # Stainless Linux
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img alt="Stainless Linux — independent x86-64 Linux desktop" src="assets/banner-light.svg" width="900">
-  </picture>
+  <img alt="Stainless Linux — independent x86-64 Linux desktop" src="https://img.shields.io/badge/Stainless%20Linux-Independent%20x86--64%20Linux%20desktop-1f6f8b?style=for-the-badge&labelColor=0e1a22">
 </p>
 
 <p align="center">
@@ -166,7 +163,7 @@ reports, logs and digests as artifacts.
 
 ```text
 apps/         Pelican terminal (C, X11+Xft+PTY), Narwhal explorer (C), glxprobe (C)
-assets/       README banners (SVG, light and dark)
+assets/       brand banner artwork (SVG sources, light and dark)
 boot/         Phase 0 initramfs init, Limine config; boot/phase1/ init, services, session
 build/        Ruby builders: phase0 ISO, phase1 rootfs/bench/disk, desktop, Limine fetch,
               lock.yml (pinned Debian snapshot + Limine + dwm)
