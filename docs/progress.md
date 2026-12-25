@@ -4,9 +4,9 @@
 
 - **Verified-revision rule:** the verified revision is the last commit with a green CI run; HEAD may be ahead only if docs-only.
 - **Session baseline (audit start):** verified 26c52a7 (CI run 51681227849); HEAD 1b41f32 (docs-only, not CI-verified).
-- **Current:** verified f64ca6a (CI run 159913645799); HEAD pending (docs-only commits, not CI-verified).
-- **PASS IDs (29):** T-U-01, T-P0-01, T-P0-02, T-P0-03, T-P0-04, T-P0-05, T-P0-06, T-P0-07, T-P1-01, T-P1-02, T-P1-03, T-P1-04, T-P1-05, T-P1-06, T-P1-07, T-P1-08, T-P1-09, T-P1-11, T-P1-16, T-L-01, T-L-02, T-L-03, T-L-04, T-P2-01, T-P2-02, T-P2-03, T-P2-04, T-P2-05, T-P2-06
-- **Counts at this commit:** PASS 29 · FAIL 0 · SKIP 0 · BLOCKED 1 (T-P1-14 Wi-Fi switching, no Wi-Fi hardware in QEMU) · UNTESTED 7 test IDs (T-P1-10, T-P1-12, T-P1-13, T-P1-15, T-P1-17, T-P1-18, T-P1-19; details in requirements.md). 29 + 1 + 7 = 37 test IDs total.
+- **Current:** verified 52b073a (CI run 159968571917); HEAD pending (docs-only commits, not CI-verified). Version 3.0 (Boxes store verified).
+- **PASS IDs (37):** T-U-01, T-P0-01, T-P0-02, T-P0-03, T-P0-04, T-P0-05, T-P0-06, T-P0-07, T-P1-01, T-P1-02, T-P1-03, T-P1-04, T-P1-05, T-P1-06, T-P1-07, T-P1-08, T-P1-09, T-P1-11, T-P1-16, T-L-01, T-L-02, T-L-03, T-L-04, T-P2-01, T-P2-02, T-P2-03, T-P2-04, T-P2-05, T-P2-06, T-B-01, T-B-02, T-B-03, T-B-04, T-B-05, T-B-06, T-B-07, T-B-08
+- **Counts at this commit:** PASS 37 · FAIL 0 · SKIP 0 · BLOCKED 1 (T-P1-14 Wi-Fi switching, no Wi-Fi hardware in QEMU) · UNTESTED 7 test IDs (T-P1-10, T-P1-12, T-P1-13, T-P1-15, T-P1-17, T-P1-18, T-P1-19; details in requirements.md). 37 + 1 + 7 = 45 test IDs total.
 - **Fix 1 audit finding:** the previous status line claimed "PASS 17 test IDs (T-U-01, T-P0-01…07, T-P1-01…08)"; that enumeration is 1 + 7 + 8 = **16**, so the baseline count was corrected to 16 (T-L-01 enforced). After the fix commit's CI run, 7 new tests (T-L-01…04, T-P1-09, T-P1-11, T-P1-16) passed, making the auditable count **23** (see list above; 16 + 7 = 23).
 
 ## Session fixes (measurement and ledger corrections, no stack change) — verified on 85f0847
@@ -22,6 +22,24 @@
 | 7. Network benchmark scope gap recorded | T-P1-12, T-P1-13 (UNTESTED), T-P1-14 (BLOCKED), T-P1-15 (UNTESTED), T-L-04 | T-L-04 **PASS**; T-P1-12/13/15 **UNTESTED**; T-P1-14 **BLOCKED** (no Wi-Fi hardware/firmware in QEMU) | `make test`; network live check is inside `make phase1-smoke-bios` | QEMU user-mode networking (no Wi-Fi device), GitHub ubuntu-24.04 | `out/reports/tests/unit.json`; `out/logs/phase1-smoke-bios-boot1.serial.log` (`network=PASS`) |
 | 8. GLX/DRI-disabled trade-off recorded + GLX client test | T-P1-16 (client probe), T-P1-17 (Firefox WebGL/video), T-P1-18 (gaming Box), T-L-04 | T-P1-16 **PASS** on 85f0847 (`glxprobe display=ok libgl=loaded glx=absent rc=0`); T-P1-17/18 **UNTESTED**; D-014 updated; Firefox window still PASS (49 s TCG) | `make desktop phase1-smoke-bios`; probe output line `glx_client_output=...` in serial log | GitHub ubuntu-24.04 host gcc; QEMU TCG guest, Xorg dummy 1024x768 with GLX/DRI disabled | `out/logs/phase1-smoke-bios-boot1.serial.log` (`glx_client=PASS`), `out/reports/tests/phase1-smoke-bios.json` (artifact 17812756764) |
 | 9. PipeWire/WirePlumber idle cost flagged as optimisation candidate | T-P1-19 (on-demand start), T-L-04 | T-L-04 **PASS**; T-P1-19 **UNTESTED** (documented candidate only) | `make test` (record checks) | — | `out/reports/tests/unit.json`; decision D-015; candidate list below |
+
+## Boxes verified run — version 3.0 (commit 52b073a, 2026-12-25)
+
+- **CI results:** `unit` PASS (17/17); `phase0-boot` PASS (7m 40s); `phase1-storage` PASS (13m 50s);
+  `phase1-desktop` PASS (37m 54s). CI job ids: unit 159968453370, phase0-boot 159968571984,
+  phase1-storage 159968571883, phase1-desktop 159968571917. All four jobs green.
+- **Boxes store verified:** `core/boxes/stainless-store` and the three adapters in
+  `core/adapters/` passed all eight guest checks T-B-01..08 on the normal BIOS, UEFI and
+  persistence boots: APT/dpkg local `.deb` install with dependency resolution, separate box roots
+  sharing `libshared`, reference-counted dependency retention and cleanup at `refs=0`, put-away
+  to a checksummed offline bundle, verify rejecting a tampered bundle, offline restore rebuilding
+  the box and dependency, AppImage and Flatpak adapters, and manual-default updates with the
+  independent auto-update switch. Normal boots ran **24/24 in-guest tests** (12 Phase 1 + 4
+  Phase 2 + 8 Boxes).
+- **Headroom:** no packages added; `phase1-budget` passed the 412 MiB root partition and ≥ 24 MiB
+  headroom assertion (T-P1-09). Evidence: `out/logs/phase1-smoke-bios-boot1.serial.log` with
+  `STAINLESS_TEST boxes_*=PASS` and `STAINLESS_TESTS_DONE pass=24 fail=0`, uploaded by the
+  `phase1-desktop` job (artifact pattern `phase1-desktop-evidence-52b073a…-1`).
 
 ## Phase 2 verified run — commit f64ca6a (2026-12-25)
 

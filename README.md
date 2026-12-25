@@ -14,7 +14,7 @@
   <img alt="Kernel: Linux 6.12 LTS" src="https://img.shields.io/badge/kernel-Linux%206.12%20LTS-17697a?style=flat-square">
   <img alt="Firmware: BIOS + UEFI" src="https://img.shields.io/badge/firmware-BIOS%20%2B%20UEFI-17697a?style=flat-square">
   <img alt="Root: SquashFS zstd-15, read-only" src="https://img.shields.io/badge/root-SquashFS%20zstd--15%20read--only-17697a?style=flat-square">
-  <img alt="Tests: 17 unit, 16 guest verified" src="https://img.shields.io/badge/tests-17%20unit%20%C2%B7%2016%20guest%20verified-17697a?style=flat-square">
+  <img alt="Tests: 17 unit, 24 guest verified" src="https://img.shields.io/badge/tests-17%20unit%20%C2%B7%2024%20guest%20verified-17697a?style=flat-square">
 </p>
 
 <p align="center"><b>A lightweight, recoverable x86-64 desktop - install apps, put them away, restore them with settings intact.</b></p>
@@ -28,17 +28,15 @@ This README is the long-form handbook for the repository. The project site at
 <https://samritzenthaler.github.io/stainless-linux/> is a short summary; everything below goes
 deeper into how the system works, how to build it, how it is tested, and where the evidence lives.
 
-> **Verified baseline:** commit `f64ca6a` (2026-12-25), CI jobs `unit` 159913535918,
-> `phase0-boot` 159913645678, `phase1-storage` 159913645557 and `phase1-desktop` 159913645799,
-> all green. Phase 0, Phase 1 and Phase 2 are verified: 29 PASS, 1 BLOCKED, 7 UNTESTED of 37
-> tracked test IDs (see [docs/progress.md](docs/progress.md)). All measurements are QEMU 8.2.2
-> **TCG emulator** results on GitHub ubuntu-24.04 runners; **no physical hardware has been
-> tested**. Development HEAD adds the Boxes store shown below; its tests T-B-01 to T-B-08 are
-> implemented in the guest selftest but remain **UNTESTED** in the ledger until the next green CI
-> run.
+> **Verified baseline:** version `3.0` (2026-12-25), CI jobs `unit` 159968453370,
+> `phase0-boot` 159968571984, `phase1-storage` 159968571883 and `phase1-desktop` 159968571917,
+> all green. Phase 0, Phase 1, Phase 2 and the Boxes store are verified: 37 PASS, 1 BLOCKED,
+> 7 UNTESTED of 45 tracked test IDs (see [docs/progress.md](docs/progress.md)). All measurements
+> are QEMU 8.2.2 **TCG emulator** results on GitHub ubuntu-24.04 runners; **no physical hardware
+> has been tested**. Desktop front ends added on development HEAD await their own CI run.
 
-**Version scheme used on the site:** Phase 0 = 0.1, Phase 1 = 1.0, Phase 2 = 2.0. The ledgers in
-`docs/` and the CI runs are authoritative for exactly what is verified.
+**Version scheme used on the site:** Phase 0 = 0.1, Phase 1 = 1.0, Phase 2 = 2.0, Boxes store =
+3.0. The ledgers in `docs/` and the CI runs are authoritative for exactly what is verified.
 
 ---
 
@@ -97,25 +95,24 @@ What the project deliberately is not:
 |---|---|---|
 | 0 | Boot path: pinned Limine v12.12.0 hybrid ISO, BIOS + UEFI, runit console, negative harness tests | Verified (version 0.1, run 51534186576) |
 | 1 | Storage foundation and minimal desktop: SquashFS zstd-15 root, Btrfs data, Xorg + dwm fork, fish, PipeWire/WirePlumber, Firefox ESR, Pelican, Narwhal | Verified (version 1.0, run 51691832682) |
-| 2 | Transactions: paired `@config`/`@appdata` snapshots, manifests and journal, boot health, safe mode, manual restore preserving `@home`, opt-in automatic rollback | Verified in QEMU TCG (version 2.0, run 159913645799, commit `f64ca6a`) |
-| Dev | Boxes store and unified CLI: per-app isolated roots, reference-counted shared dependencies, pack/verify/put-away/restore offline, APT/dpkg, AppImage and Flatpak adapters | Implemented; selftests T-B-01 to T-B-08 added, UNTESTED until next CI run |
+| 2 | Transactions: paired `@config`/`@appdata` snapshots, manifests and journal, boot health, safe mode, manual restore preserving `@home`, opt-in automatic rollback | Verified in QEMU TCG (version 2.0, run 159913645799) |
+| 3.0 | Boxes store and unified CLI: per-app isolated roots, reference-counted shared dependencies, pack/verify/put-away/restore offline, APT/dpkg, AppImage and Flatpak adapters | Verified in QEMU TCG (version 3.0, job 159968571917) |
 | 3 | Graphical installer, recovery and install modes | Planned |
 | 4 | Driver manager, hardware support, portability, RAM boot, network candidate benchmark | Planned |
 | 5 | Applications, Boxes pack/verify/restore, office and documentation chooser | Planned |
 | 6 | Optimisation, per-codec guest boot benchmarks, compression tuning | Planned |
 | 7 | Signed release artifacts, USB raw image, source archive and notices | Planned |
 
-Verified baseline details on `f64ca6a`:
+Verified baseline details on version `3.0`:
 
-- **29 PASS, 0 FAIL, 0 SKIP, 1 BLOCKED, 7 UNTESTED** of 37 tracked test IDs
+- **37 PASS, 0 FAIL, 0 SKIP, 1 BLOCKED, 7 UNTESTED** of 45 tracked test IDs
   (T-P1-14 Wi-Fi switching is blocked: no Wi-Fi hardware in the QEMU runner).
 - All four CI jobs green: `unit` (17/17 tests), `phase0-boot`, `phase1-storage`,
   `phase1-desktop` (including `ruby tests/images/phase2_recovery.rb`, 7/7 checks).
-- Normal BIOS, UEFI and persistence boots run **16/16 in-guest tests** on this baseline: the 12
-  Phase 1 tests plus recovery snapshot pair, manifest, restore and sentinel preservation.
+- Normal BIOS, UEFI and persistence boots run **24/24 in-guest tests** on this baseline: the 12
+  Phase 1 tests, 4 Phase 2 recovery tests and 8 Boxes store tests (T-B-01 to T-B-08).
 - The verified-revision rule is enforced by unit test T-L-01: a revision counts as verified only
   when its CI run is green; a later HEAD may run ahead only for documentation-only changes.
-  Development HEAD with the Boxes store is therefore not yet part of the verified baseline.
 
 ## Quick facts
 
@@ -352,13 +349,12 @@ Design guarantees:
   `automatic_rollback` flag.
 - No packages were added for Boxes; the root image stays inside the reserved headroom budget.
 
-Guest selftest coverage added in development HEAD (T-B-01 to T-B-08): local `.deb` fixtures are
-built in the guest with no network, `app-a` depends on `libshared`, `app-b` reuses it (`refs=2`),
-`put-away` packs and removes `app-a` (`refs=1`), `verify` accepts the valid bundle and rejects a
-tampered copy, `remove app-b` cleans the shared dependency at `refs=0`, `restore` rebuilds the box
-offline, AppImage and Flatpak adapters install into separate boxes, and the manual default plus
-auto-update switch behaves independently. These tests are currently **UNTESTED** in
-`docs/requirements.md` until the next CI run records them.
+Guest selftest coverage for the Boxes store (T-B-01 to T-B-08, verified in version 3.0): local
+`.deb` fixtures are built in the guest with no network, `app-a` depends on `libshared`, `app-b`
+reuses it (`refs=2`), `put-away` packs and removes `app-a` (`refs=1`), `verify` accepts the valid
+bundle and rejects a tampered copy, `remove app-b` cleans the shared dependency at `refs=0`,
+`restore` rebuilds the box offline, AppImage and Flatpak adapters install into separate boxes,
+and the manual default plus independent auto-update switch behaves as specified.
 
 ## The declarative recipe language
 
@@ -694,13 +690,13 @@ points here for full technical detail.
 
 ## Milestones and what comes next
 
-Phases 0, 1 and 2 are verified. The immediate next work is:
+Phases 0, 1 and 2 and the Boxes store are verified. The immediate next work is:
 
 1. Verify the desktop apps required by D-018: the Boxes app (`stainless-boxes`) and Snapshots
    and Recovery app (`stainless-snapshots`) are implemented with guest smoke tests and await CI;
    next add the Settings app and application launcher/menu integration, all driven by the same
    engines as the CLI.
-2. Verify the Boxes store in CI (record T-B-01 to T-B-08).
+2. Boxes store verified in CI (T-B-01 to T-B-08, version 3.0).
 3. Wire recipe config `apply`, `export` and `reimport` into the transaction/journal path so
    desktop and config edits persist.
 3. Phase 3: graphical installer, recovery and install modes inside the reserved headroom.
@@ -725,8 +721,6 @@ Phases 0, 1 and 2 are verified. The immediate next work is:
   is untested.
 - **GLX and DRI disabled** to meet the RAM target; the Firefox window is verified, WebGL, video
   playback and the optional gaming Box are untested.
-- **Boxes verification pending.** The Boxes store and tests are implemented in development HEAD
-  but marked UNTESTED until a green CI run records them.
 - **Config apply/export/reimport not wired** into the CLI/transaction path yet.
 - **No release yet.** Installer, recovery, full Boxes catalogue, USB image, signed release and
   licence audit are not built. There is no downloadable release ISO/USB image; the build and

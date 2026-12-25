@@ -243,9 +243,9 @@ measured.
   (T-P2-01..03); `tests/images/phase2_recovery.rb` drives QEMU failed-boot simulation via the Limine cmdline
   `stainless.simulate.fail=1` and verifies safe mode on BIOS (T-P2-04) and opt-in automatic
   rollback on UEFI (T-P2-05), reporting to `out/reports/tests/phase2-recovery.json` (T-P2-06).
-- Verified on commit `f64ca6a` (CI job `phase1-desktop` 159913645799, 37m 17s; unit, Phase 0,
-  storage and desktop jobs all PASS): 16/16 in-guest tests on the normal boots and 7/7 checks in
-  `phase2-recovery.json`.
+- Verified on version 2.0 (commit `f64ca6a`, CI job `phase1-desktop` 159913645799, 37m 17s;
+  unit, Phase 0, storage and desktop jobs all PASS): 16/16 in-guest tests on the normal boots and
+  7/7 checks in `phase2-recovery.json`.
 
 ## D-017 · Boxes store layout, shared dependency references and updates
 - Boxes live under the persistent store `/stainless/appdata/store` (overridable with
@@ -277,6 +277,11 @@ measured.
   (refs 1), exercises AppImage/Flatpak adapters and checks the manual default plus independent
   auto-update switch (T-B-01..08). Rootfs additions are small shell files with no new packages;
   the root-image headroom assertion (T-P1-09) remains required in CI.
+- Verified on version 3.0 (commit `52b073a`, CI job `phase1-desktop` 159968571917, 37m 54s; unit,
+  Phase 0, storage and desktop jobs all PASS): 24/24 in-guest tests on the normal boots including
+  `boxes_apt_install`, `boxes_separate`, `boxes_put_away`, `boxes_verify`,
+  `boxes_shared_dep_refcount`, `boxes_restore`, `boxes_adapters` and
+  `boxes_updates_default_switch`.
 
 
 

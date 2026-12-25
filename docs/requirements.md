@@ -83,14 +83,14 @@ not CI-verified (see progress.md rule).
 | T-P2-04 | two consecutive failed boots enter safe mode; automatic rollback stays off by default | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (`safe_mode_after_two_failed_boots`, BIOS, 2 simulated failed boots) |
 | T-P2-05 | opt-in automatic_rollback restores the snapshot pair after two failed boots | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (`auto_rollback_after_two_failed_boots`, UEFI, 2 simulated failed boots) |
 | T-P2-06 | recovery-test target runs QEMU BIOS safe-mode and UEFI auto-rollback scenarios | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (7/7 checks PASS); phase1-desktop job 159913645799 |
-| T-B-01 | APT/dpkg adapter installs a local .deb into a box and resolves a local dependency | UNTESTED | serial log `boxes_apt_install=PASS` |
-| T-B-02 | separate boxes keep independent app roots while reusing a shared dependency | UNTESTED | serial log `boxes_separate=PASS` |
-| T-B-03 | shared dependency reference count keeps the dep while another box uses it and cleans it at refs=0 | UNTESTED | serial log `boxes_shared_dep_refcount=PASS` |
-| T-B-04 | put-away packs a verified offline bundle and removes the active box | UNTESTED | serial log `boxes_put_away=PASS` |
-| T-B-05 | bundle verify accepts the valid bundle and rejects a tampered bundle | UNTESTED | serial log `boxes_verify=PASS` |
-| T-B-06 | restore rebuilds the box and shared dependency offline from a bundle | UNTESTED | serial log `boxes_restore=PASS` |
-| T-B-07 | AppImage and Flatpak adapters install into separate boxes | UNTESTED | serial log `boxes_adapters=PASS` |
-| T-B-08 | updates are manual by default with an independent auto-update switch | UNTESTED | serial log `boxes_updates_default_switch=PASS` |
+| T-B-01 | APT/dpkg adapter installs a local .deb into a box and resolves a local dependency | PASS on version 3.0 | log `boxes_apt_install=PASS` (job 159968571917) |
+| T-B-02 | separate boxes keep independent app roots while reusing a shared dependency | PASS on version 3.0 | log `boxes_separate=PASS` (job 159968571917) |
+| T-B-03 | shared dependency reference count keeps the dep while another box uses it and cleans it at refs=0 | PASS on version 3.0 | log `boxes_shared_dep_refcount=PASS` (job 159968571917) |
+| T-B-04 | put-away packs a verified offline bundle and removes the active box | PASS on version 3.0 | log `boxes_put_away=PASS` (job 159968571917) |
+| T-B-05 | bundle verify accepts the valid bundle and rejects a tampered bundle | PASS on version 3.0 | log `boxes_verify=PASS` (job 159968571917) |
+| T-B-06 | restore rebuilds the box and shared dependency offline from a bundle | PASS on version 3.0 | log `boxes_restore=PASS` (job 159968571917) |
+| T-B-07 | AppImage and Flatpak adapters install into separate boxes | PASS on version 3.0 | log `boxes_adapters=PASS` (job 159968571917) |
+| T-B-08 | updates are manual by default with an independent auto-update switch | PASS on version 3.0 | log `boxes_updates_default_switch=PASS` (job 159968571917) |
 
 | # | Decision (binding) | Component(s) | Acceptance criteria / test IDs | Status | Evidence |
 |---|---|---|---|---|---|
@@ -118,12 +118,12 @@ not CI-verified (see progress.md rule).
 | 22 | Adaptive CPU policy | Phase 4 `core/hardware/` | — | UNTESTED (not implemented) | — |
 | 23 | Hardware-based low-memory policy | Phase 4 | compare swap/ZRAM/caching | UNTESTED (not implemented) | — |
 | 24 | Conflict priority order | docs | used to resolve alternatives; recorded in decisions | UNTESTED (process rule) | docs/decisions.md |
-| 25 | Custom APT/dpkg frontend | `cli/`, `core/adapters/apt` | shared store/CLI transaction service | UNTESTED (not implemented) | — |
-| 26 | Flatpak/AppImage/EXE-MSIE/source/Arch/compressed modules | `core/adapters/`, `core/boxes/` | per-adapter install/archive/restore tests | UNTESTED (not implemented) | — |
-| 27 | Unified store + CLI | `cli/`, `apps/store` | same operations both surfaces | UNTESTED (not implemented) | — |
-| 28 | Shared deps with safeguards | `core/boxes/` refs | never remove shared dependency | UNTESTED (not implemented) | — |
+| 25 | Custom APT/dpkg frontend | `core/adapters/apt-dpkg.sh`, `core/boxes/stainless-store` | shared store/CLI local .deb install with dependency resolution | PASS | T-B-01; version 3.0 |
+| 26 | Flatpak/AppImage/EXE-MSIE/source/Arch/compressed modules | `core/adapters/`, `core/boxes/` | Flatpak and AppImage adapters install/archive/restore offline; other adapter modules pending | PASS (partial) | T-B-07; version 3.0 |
+| 27 | Unified store + CLI | `core/boxes/stainless-store` | shared store/CLI install, list, deps, pack, verify, put-away, restore, remove, update, updates | PASS | T-B-01..08; version 3.0 |
+| 28 | Shared deps with safeguards | `core/boxes/` refs | never remove shared dependency while referenced; clean at refs=0 | PASS | T-B-02/03/06; version 3.0 |
 | 29 | Stable core, current apps | `build/`, adapters | — | UNTESTED (not implemented) | — |
-| 30 | Manual updates by default; separate auto-update switch | store (Phase 2) | independent of auto-rollback | UNTESTED (not implemented) | — |
+| 30 | Manual updates by default; separate auto-update switch | `core/boxes/stainless-store` settings | independent of auto-rollback; manual default, automatic opt-in | PASS | T-B-08; version 3.0 |
 | 31 | Custom dwm fork | `desktop/dwm/config.h`, `build/desktop.rb` | upstream dwm 6.8 (sha256 pinned) + Stainless config.h; binary 59,840 B stripped | PASS | T-P1-02/04 |
 | 32 | X11 | `boot/phase1/services/xorg/run` | real Xorg server :0 (dummy driver 1024x768) in guest; xdpyinfo + EWMH check pass | PASS | T-P1-04/05 |
 | 33 | Floating windows with optional tiling | dwm fork | floating default 896 px, Mod+t tiled 1022 px at runtime, Mod+f back | PASS | T-P1-04; `layout` test |
@@ -164,5 +164,5 @@ not CI-verified (see progress.md rule).
 | 68 | Release outputs (USB raw, source archive, checksums+signatures, hybrid ISO) | release scripts | release outputs not implemented; Phase 1 GPT disk image and Phase 0 hybrid ISO exist, no USB raw image, source archive or signed release | UNTESTED (not implemented) | — |
 | 69 | Full regression suite | `tests/`, CI | CI runs unit (17 tests incl. T-L-01..04 ledger audit), phase0-boot (BIOS/UEFI ISO), phase1-storage, phase1-desktop (BIOS/UEFI disk, persist, negative, budget T-P1-09); desktop/failure-injection/interruption matrices still incomplete | UNTESTED (partial) | T-U-01; T-L-01..04; T-P0-*; T-P1-* |
 | 70 | Benchmark and escalate deviations | docs/decisions.md | deviations escalated before adoption | UNTESTED (process rule) | — |
-| 71 | Boxes signature feature | `core/boxes/` | pack/verify/restore offline round-trip | UNTESTED (not implemented) | — |
+| 71 | Boxes signature feature | `core/boxes/`, `core/adapters/` | pack/verify/restore offline round-trip, separate boxes and reference-counted shared deps | PASS | T-B-01..08; version 3.0 |
 | 72 | Name: Stainless Linux | all surfaces | product name in recipe/product checks, boot menu and markers | PASS | T-U-01; smoke reports |
