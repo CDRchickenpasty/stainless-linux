@@ -25,7 +25,7 @@ PID 1, the root filesystem is a read-only compressed image, and every claim is p
 and tests printed from inside the running guest in QEMU.
 
 This README is the long-form handbook for the repository. The project site at
-<https://cdrchickenpasty.github.io/stainless-linux/> is a short summary; everything below goes
+<https://samritzenthaler.github.io/stainless-linux/> is a short summary; everything below goes
 deeper into how the system works, how to build it, how it is tested, and where the evidence lives.
 
 > **Verified baseline:** commit `f64ca6a` (2026-12-25), CI jobs `unit` 159913535918,
