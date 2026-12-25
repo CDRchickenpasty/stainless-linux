@@ -4,7 +4,7 @@
 
 - **Verified-revision rule:** the verified revision is the last commit with a green CI run; HEAD may be ahead only if docs-only.
 - **Session baseline (audit start):** verified 26c52a7 (CI run 51681227849); HEAD 1b41f32 (docs-only, not CI-verified).
-- **Current:** verified 52b073a (CI run 159968571917); HEAD pending (docs-only commits, not CI-verified). Version 3.0 (Boxes store verified).
+- **Current:** verified 494b925 (CI run 159987796671); HEAD pending (docs-only commits, not CI-verified). Version 3.0 (Boxes store and desktop front ends verified).
 - **PASS IDs (37):** T-U-01, T-P0-01, T-P0-02, T-P0-03, T-P0-04, T-P0-05, T-P0-06, T-P0-07, T-P1-01, T-P1-02, T-P1-03, T-P1-04, T-P1-05, T-P1-06, T-P1-07, T-P1-08, T-P1-09, T-P1-11, T-P1-16, T-L-01, T-L-02, T-L-03, T-L-04, T-P2-01, T-P2-02, T-P2-03, T-P2-04, T-P2-05, T-P2-06, T-B-01, T-B-02, T-B-03, T-B-04, T-B-05, T-B-06, T-B-07, T-B-08
 - **Counts at this commit:** PASS 37 · FAIL 0 · SKIP 0 · BLOCKED 1 (T-P1-14 Wi-Fi switching, no Wi-Fi hardware in QEMU) · UNTESTED 7 test IDs (T-P1-10, T-P1-12, T-P1-13, T-P1-15, T-P1-17, T-P1-18, T-P1-19; details in requirements.md). 37 + 1 + 7 = 45 test IDs total.
 - **Fix 1 audit finding:** the previous status line claimed "PASS 17 test IDs (T-U-01, T-P0-01…07, T-P1-01…08)"; that enumeration is 1 + 7 + 8 = **16**, so the baseline count was corrected to 16 (T-L-01 enforced). After the fix commit's CI run, 7 new tests (T-L-01…04, T-P1-09, T-P1-11, T-P1-16) passed, making the auditable count **23** (see list above; 16 + 7 = 23).
