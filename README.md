@@ -53,7 +53,7 @@ core recovery independent.
 |---|---|---|
 | **Boot chain** | Limine 12.12.0 boots the kernel + minimal BusyBox initramfs on SeaBIOS and OVMF 4M (fresh NVRAM); initramfs loads only the needed module closure | `phase1-smoke-bios`, `phase1-smoke-uefi` |
 | **Storage** | Read-only SquashFS zstd-15 root (`ro=1` in `/proc/mounts`), Btrfs data partition with `@config`, `@appdata`, `@home`, `@snapshots`, tmpfs runtime layers | `STAINLESS_STORAGE`, T-P1-03/04/05 |
-| **Transactions & recovery** | `stainless-txn` snapshots @config and @appdata before a committed change, records a generation manifest and journal, restores while preserving sentinel documents in @home; two failed boots enter safe mode (default) or roll back when the recipe opts in | T-P2-01…06, `phase2-recovery.json`, `make recovery-test` |
+| **Transactions & recovery** | `stainless-txn` snapshots @config and @appdata before a committed change, records a generation manifest and journal, restores while preserving sentinel documents in @home; two failed boots enter safe mode (default) or roll back when the recipe opts in | T-P2-01…06, `phase2-recovery.json`, `tests/images/phase2_recovery.rb` |
 | **Persistence** | Config token written to `@config` on boot 1 is verified on boot 2 on the same disk | `phase1-persist` (2 boots) |
 | **Desktop** | Xorg :0 (dummy 1024x768, 4 MiB VRAM, GLX/DRI disabled), dwm 6.8 fork (floating default, Mod+t tiling), fish, PipeWire + WirePlumber, DHCP via BusyBox udhcpc | 16/16 in-guest tests |
 | **Apps** | Pelican terminal runs fish over PTY and accepts XTEST-typed commands; Narwhal navigates by keyboard; Firefox ESR 153 maps a window in 49 s TCG; `glxprobe` reports `libgl=loaded glx=absent` | `STAINLESS_TEST` markers |
@@ -83,8 +83,7 @@ flowchart TD
 | 3 | Root | 412 MiB | SquashFS zstd-15, read-only | Debian rootfs, desktop, services, manifest, kernel modules |
 | 4 | Data | 512 MiB | Btrfs | `@config`, `@appdata`, `@home`, `@snapshots` |
 
-See [docs/architecture.md](docs/architecture.md) for the full boot sequence, module closure,
-service layout and verification flow.
+See [docs/decisions.md](docs/decisions.md) for the boot chain, storage and recovery decisions.
 
 ## Measurements (QEMU TCG emulator only)
 
@@ -147,20 +146,18 @@ cpio, gzip, tar, build-essential, libx11-dev, libxft-dev, libxinerama-dev, libfo
 libfreetype-dev; clang/lld/llvm/nasm for Limine.
 
 ```bash
-make help                 # list all targets; unimplemented targets fail explicitly
-make test                 # 17 unit tests (recipe parser + ledger audit)
-make fetch                # pinned Limine v12.12.0 (sha256 + GPG, built from source)
-make phase1-rootfs        # Debian trixie snapshot rootfs + desktop package set
-make desktop              # dwm 6.8 fork + Pelican + Narwhal + glxprobe
-make phase1-disk          # ESP + SquashFS root (412 MiB) + Btrfs data + GPT image
-make phase1-budget        # root image vs partition headroom assertion (T-P1-09)
-make phase1-smoke-bios    # QEMU SeaBIOS disk boot + 16 in-guest tests
-make phase1-smoke-uefi    # QEMU OVMF 4M disk boot + 16 in-guest tests
-make phase1-persist       # two-boot persistence test (config token verify)
-make phase1-negative      # corrupted root superblock + truncated disk rejected
-make recovery-test        # Phase 2: failed-boot safe mode (BIOS) + auto rollback (UEFI)
-make phase1-bench         # SquashFS/EROFS codec matrix (cold 150-file sample method)
-make verify               # Phase 0 ISO path: BIOS + UEFI + negative harness tests
+ruby tests/unit/run_all.rb             # 17 unit tests (recipe parser + ledger audit)
+ruby build/fetch_limine.rb             # pinned Limine v12.12.0 (sha256 + GPG, built from source)
+ruby build/phase1.rb rootfs            # Debian trixie snapshot rootfs + desktop package set
+ruby build/desktop.rb                  # dwm 6.8 fork + Pelican + Narwhal + glxprobe
+ruby build/phase1_disk.rb disk         # ESP + SquashFS root (412 MiB) + Btrfs data + GPT image
+ruby tests/images/phase1_budget.rb --out out
+ruby tests/images/qemu_disk_smoke.rb --firmware bios --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 1 --report out/reports/tests/phase1-smoke-bios.json
+ruby tests/images/qemu_disk_smoke.rb --firmware uefi --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 1 --report out/reports/tests/phase1-smoke-uefi.json
+ruby tests/images/qemu_disk_smoke.rb --firmware bios --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 2 --report out/reports/tests/phase1-persist.json
+ruby tests/images/phase1_negative.rb --out out --disk out/images/stainless-phase1-disk.img
+ruby tests/images/phase2_recovery.rb --out out --disk out/images/stainless-phase1-disk.img
+ruby build/phase1.rb bench             # SquashFS/EROFS codec matrix (cold 150-file sample method)
 ```
 
 The full CI workflow lives in [.github/workflows/ci.yml](.github/workflows/ci.yml): `unit`,
@@ -178,11 +175,9 @@ build/        Ruby builders: phase0 ISO, phase1 rootfs/bench/disk, desktop, Limi
 core/config/  Stainless declarative configuration language parser (stainless_recipe.rb)
 core/transactions/  Phase 2 transaction CLI (snapshots, manifests, boot health, restore)
 desktop/dwm/  Stainless dwm fork configuration (upstream dwm 6.8 + config.h)
-docs/         requirements.md (72 binding decisions), progress.md (evidence), decisions.md,
-              architecture.md
+docs/         requirements.md (72 binding decisions), progress.md (evidence), decisions.md
 licenses/     component licence inventory (scaffold; audit required before any release)
 tests/        unit tests (17) plus image harnesses: ISO smoke, disk smoke, negative, budget
-Makefile      all orchestration targets
 ```
 
 ## Documentation
@@ -194,8 +189,6 @@ Makefile      all orchestration targets
 - [docs/decisions.md](docs/decisions.md) — decision records D-001…D-016 (storage choice,
   systemd/udev gap, root headroom budget, GLX trade-off, network scope, audio idle cost,
   Phase 2 transaction/recovery policy).
-- [docs/architecture.md](docs/architecture.md) — boot chain, disk map, service layout and
-  verification flow.
 - [licenses/README.md](licenses/README.md) — licence inventory scaffold; no release is
   authorised yet.
 

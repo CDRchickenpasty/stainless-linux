@@ -238,9 +238,9 @@ measured.
   `stainless-txn safe-mode clear` or a manual restore; automatic rollback restores the
   `current_txn` snapshot pair and is recorded as `auto_rolled_back=1`.
 - Rootfs additions are one small shell CLI and no packages; the root image remains inside the
-  reserved Phase 2+3 headroom budget (D-013) and `make phase1-budget` still enforces it.
+  reserved Phase 2+3 headroom budget (D-013) and the budget assertion script still enforces it.
 - Test coverage: guest selftest on every boot exercises snapshot pair/manifest/restore/sentinel
-  (T-P2-01..03); `make recovery-test` drives QEMU failed-boot simulation via the Limine cmdline
+  (T-P2-01..03); `tests/images/phase2_recovery.rb` drives QEMU failed-boot simulation via the Limine cmdline
   `stainless.simulate.fail=1` and verifies safe mode on BIOS (T-P2-04) and opt-in automatic
   rollback on UEFI (T-P2-05), reporting to `out/reports/tests/phase2-recovery.json` (T-P2-06).
 - Verified on commit `f64ca6a` (CI job `phase1-desktop` 159913645799, 37m 17s; unit, Phase 0,

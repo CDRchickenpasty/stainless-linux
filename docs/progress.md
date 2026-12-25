@@ -216,19 +216,18 @@ libgtk-3-0t64 10,029 · systemd 9,944 · fish 9,511.
 ## Reproduction commands
 
 ```sh
-make test                          # 17 unit tests (13 recipe parser + 4 ledger audit T-L-01..04)
-make fetch                         # pinned Limine v12.12.0 (sha256 + GPG)
-make phase1-rootfs                 # Debian snapshot rootfs + desktop package set + systemd probe
-make desktop                       # dwm 6.8 fork + Pelican + Narwhal + glxprobe
-make phase1-disk                   # ESP + SquashFS root (412 MiB partition) + Btrfs data + GPT image
-make phase1-budget                 # T-P1-09 root image vs partition headroom assertion
-make phase1-smoke-bios             # QEMU BIOS disk boot + 16 in-guest tests
-make phase1-smoke-uefi             # QEMU UEFI disk boot + 16 in-guest tests
-make phase1-persist                # 2-boot persistence (config token verify)
-make phase1-negative               # corrupt root superblock + truncated disk rejected
-make recovery-test                 # Phase 2: failed-boot safe mode (BIOS) + auto rollback (UEFI)
-make phase1-bench                  # SquashFS/EROFS codec matrix (corrected cold-sample method)
-make verify                        # Phase 0 ISO path (BIOS/UEFI/negative)
+ruby tests/unit/run_all.rb             # 17 unit tests (13 recipe parser + 4 ledger audit T-L-01..04)
+ruby build/fetch_limine.rb             # pinned Limine v12.12.0 (sha256 + GPG)
+ruby build/phase1.rb rootfs            # Debian snapshot rootfs + desktop package set + systemd probe
+ruby build/desktop.rb                  # dwm 6.8 fork + Pelican + Narwhal + glxprobe
+ruby build/phase1_disk.rb disk         # ESP + SquashFS root (412 MiB partition) + Btrfs data + GPT image
+ruby tests/images/phase1_budget.rb --out out
+ruby tests/images/qemu_disk_smoke.rb --firmware bios --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 1 --report out/reports/tests/phase1-smoke-bios.json
+ruby tests/images/qemu_disk_smoke.rb --firmware uefi --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 1 --report out/reports/tests/phase1-smoke-uefi.json
+ruby tests/images/qemu_disk_smoke.rb --firmware bios --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 2 --report out/reports/tests/phase1-persist.json
+ruby tests/images/phase1_negative.rb --out out --disk out/images/stainless-phase1-disk.img
+ruby tests/images/phase2_recovery.rb --out out --disk out/images/stainless-phase1-disk.img
+ruby build/phase1.rb bench             # SquashFS/EROFS codec matrix (corrected cold-sample method)
 ```
 
 ## Next executable step (Phase 2 follow-ups — not started in this session)

@@ -81,7 +81,7 @@ if iso.nil? || !File.file?(iso)
   finish(report, report_path, "BLOCKED", "ISO missing: #{iso.inspect}", 2)
 end
 unless File.file?(manifest_path)
-  finish(report, report_path, "BLOCKED", "manifest missing: #{manifest_path} (run `make rootfs`)", 2)
+  finish(report, report_path, "BLOCKED", "manifest missing: #{manifest_path} (run `ruby build/phase0.rb rootfs`)", 2)
 end
 manifest = JSON.parse(File.read(manifest_path))
 gen = manifest.fetch("generation")

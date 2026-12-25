@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#ffffff">
   <title>Build · Stainless Linux</title>
-  <meta name="description" content="Build Stainless Linux from pinned inputs: host tools, make targets, pin hashes, build pipeline, CI jobs and evidence outputs.">
+  <meta name="description" content="Build Stainless Linux from pinned inputs: host tools, Ruby build scripts, pin hashes, build pipeline, CI jobs and evidence outputs.">
   <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css?v=3">
 </head>
@@ -49,7 +49,7 @@
   <div class="page-head">
     <p class="crumb"><a href="./">Home</a> / Build</p>
     <h1 class="page-title">Build the image from pinned inputs</h1>
-    <p class="page-lede">Ruby builders behind a Makefile assemble the whole disk. Each target either does real work or fails loudly, and the same targets run in CI on a clean Ubuntu 24.04 runner.</p>
+    <p class="page-lede">Ruby builders assemble the whole disk. Each script either does real work or fails loudly, and the same commands run in CI on a clean Ubuntu 24.04 runner.</p>
   </div>
 
   <div class="doc-layout">
@@ -65,7 +65,7 @@
               <tr><th scope="col">Purpose</th><th scope="col">Packages</th></tr>
             </thead>
             <tbody>
-              <tr><td>Build tooling</td><td><code>ruby-full</code>, <code>make</code>, <code>gcc</code>, <code>dpkg-dev</code>, <code>debootstrap</code>, <code>gpg</code>, <code>ca-certificates</code>, <code>curl</code></td></tr>
+              <tr><td>Build tooling</td><td><code>ruby-full</code>, <code>gcc</code>, <code>dpkg-dev</code>, <code>debootstrap</code>, <code>gpg</code>, <code>ca-certificates</code>, <code>curl</code></td></tr>
               <tr><td>Image tools</td><td><code>squashfs-tools</code>, <code>erofs-utils</code>, <code>zstd</code>, <code>xz-utils</code>, <code>btrfs-progs</code>, <code>mtools</code>, <code>gdisk</code>, <code>dosfstools</code>, <code>cpio</code>, <code>gzip</code>, <code>tar</code>, <code>xorriso</code></td></tr>
               <tr><td>Desktop build</td><td><code>libx11-dev</code>, <code>libxft-dev</code>, <code>libxinerama-dev</code>, <code>libfontconfig1-dev</code>, <code>libfreetype-dev</code></td></tr>
               <tr><td>Bootloader build</td><td><code>clang</code>, <code>lld</code>, <code>llvm</code>, <code>nasm</code>, <code>mtools</code></td></tr>
@@ -77,21 +77,19 @@
 
       <section>
         <h2>Quick start</h2>
-        <pre class="code-block"><code>make help                 # list all targets; unimplemented targets fail explicitly
-make test                 # 17 unit tests: recipe parser and ledger audit
-make fetch                # pinned Limine v12.12.0, sha256 and GPG checked
-make phase1-rootfs        # Debian trixie snapshot rootfs and desktop packages
-make desktop              # dwm 6.8 fork, Pelican, Narwhal and glxprobe
-make phase1-disk          # ESP, SquashFS root, Btrfs data and GPT image
-make phase1-budget        # root image against the 412 MiB partition
-make phase1-smoke-bios    # QEMU SeaBIOS disk boot with 12 in-guest tests
-make phase1-smoke-uefi    # QEMU OVMF 4M disk boot with 12 in-guest tests
-make phase1-persist       # two-boot persistence check
-make phase1-negative      # corrupted root superblock and truncated disk
-make phase1-bench         # SquashFS and EROFS codec matrix
-make verify               # Phase 0 ISO path: BIOS, UEFI and negative tests</code></pre>
+        <pre class="code-block"><code>ruby tests/unit/run_all.rb             # 17 unit tests: recipe parser and ledger audit
+ruby build/fetch_limine.rb             # pinned Limine v12.12.0, sha256 and GPG checked
+ruby build/phase1.rb rootfs            # Debian trixie snapshot rootfs and desktop packages
+ruby build/desktop.rb                  # dwm 6.8 fork, Pelican, Narwhal and glxprobe
+ruby build/phase1_disk.rb disk         # ESP, SquashFS root, Btrfs data and GPT image
+ruby tests/images/phase1_budget.rb --out out
+ruby tests/images/qemu_disk_smoke.rb --firmware bios --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 1 --report out/reports/tests/phase1-smoke-bios.json
+ruby tests/images/qemu_disk_smoke.rb --firmware uefi --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 1 --report out/reports/tests/phase1-smoke-uefi.json
+ruby tests/images/qemu_disk_smoke.rb --firmware bios --disk out/images/stainless-phase1-disk.img --out out --timeout 480 --boots 2 --report out/reports/tests/phase1-persist.json
+ruby tests/images/phase1_negative.rb --out out --disk out/images/stainless-phase1-disk.img
+ruby build/phase1.rb bench             # SquashFS and EROFS codec matrix</code></pre>
         <div class="note">
-          <p>A Phase 2 <code>make recovery-test</code> target exists in the merged-but-unverified commit <code>c34061f</code> and is not part of the verified 85f0847 baseline. The <code>kernel</code>, <code>usb</code>, <code>bench</code> and <code>release</code> targets still fail explicitly.</p>
+          <p>Phase 2 recovery runs with <code>ruby tests/images/phase2_recovery.rb --out out --disk out/images/stainless-phase1-disk.img</code>. The kernel, USB, benchmark and release scripts are not implemented yet.</p>
         </div>
       </section>
 
@@ -120,31 +118,31 @@ make verify               # Phase 0 ISO path: BIOS, UEFI and negative tests</cod
           <li class="step">
             <div>
               <div class="step-title">Fetch and build Limine</div>
-              <p class="step-copy"><code>make fetch</code> downloads the tarball, checks sha256 and GPG, builds with clang and lld, and installs BIOS and UEFI artifacts under <code>out/stage/limine</code>.</p>
+              <p class="step-copy"><code>ruby build/fetch_limine.rb</code> downloads the tarball, checks sha256 and GPG, builds with clang and lld, and installs BIOS and UEFI artifacts under <code>out/stage/limine</code>.</p>
             </div>
           </li>
           <li class="step">
             <div>
               <div class="step-title">Assemble the root filesystem</div>
-              <p class="step-copy"><code>make phase1-rootfs</code> debootstraps trixie amd64 from the snapshot, installs the package set with no recommends, creates the stainless user at uid 1000, installs the systemd probe package and writes dependency diagnostics to <code>out/reports</code>.</p>
+              <p class="step-copy"><code>ruby build/phase1.rb rootfs</code> debootstraps trixie amd64 from the snapshot, installs the package set with no recommends, creates the stainless user at uid 1000, installs the systemd probe package and writes dependency diagnostics to <code>out/reports</code>.</p>
             </div>
           </li>
           <li class="step">
             <div>
               <div class="step-title">Build the desktop pieces</div>
-              <p class="step-copy"><code>make desktop</code> compiles dwm 6.8 with the Stainless config, Pelican, Narwhal and glxprobe, strips them, and records sizes and digests in <code>out/reports/desktop-build.json</code>.</p>
+              <p class="step-copy"><code>ruby build/desktop.rb</code> compiles dwm 6.8 with the Stainless config, Pelican, Narwhal and glxprobe, strips them, and records sizes and digests in <code>out/reports/desktop-build.json</code>.</p>
             </div>
           </li>
           <li class="step">
             <div>
               <div class="step-title">Create the disk image</div>
-              <p class="step-copy"><code>make phase1-disk</code> overlays binaries and services, builds the zstd-15 SquashFS root, generates the BusyBox initramfs with its module closure, makes the FAT32 ESP and Btrfs data image, assembles the GPT disk, installs the Limine BIOS stage and writes <code>artifacts-phase1.json</code>.</p>
+              <p class="step-copy"><code>ruby build/phase1_disk.rb disk</code> overlays binaries and services, builds the zstd-15 SquashFS root, generates the BusyBox initramfs with its module closure, makes the FAT32 ESP and Btrfs data image, assembles the GPT disk, installs the Limine BIOS stage and writes <code>artifacts-phase1.json</code>.</p>
             </div>
           </li>
           <li class="step">
             <div>
               <div class="step-title">Assert the budget</div>
-              <p class="step-copy"><code>make phase1-budget</code> checks that the root image fits the 412 MiB partition with at least 24 MiB of headroom, that the partition is exactly 412 MiB, and that the virtual disk stays within 1 GiB.</p>
+              <p class="step-copy"><code>ruby tests/images/phase1_budget.rb --out out</code> checks that the root image fits the 412 MiB partition with at least 24 MiB of headroom, that the partition is exactly 412 MiB, and that the virtual disk stays within 1 GiB.</p>
             </div>
           </li>
           <li class="step">
@@ -165,9 +163,9 @@ make verify               # Phase 0 ISO path: BIOS, UEFI and negative tests</cod
               <tr><th scope="col">Job</th><th scope="col">Runs</th><th scope="col">Artifacts</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>unit</code></td><td><code>make test</code>, 17 tests</td><td><code>unit.json</code></td></tr>
-              <tr><td><code>phase1-storage</code></td><td>rootfs and <code>make phase1-bench</code></td><td>compression report and method summary</td></tr>
-              <tr><td><code>phase1-desktop</code></td><td>fetch, rootfs, desktop, disk, budget, BIOS and UEFI smokes, persistence, negative case</td><td>reports and serial logs</td></tr>
+              <tr><td><code>unit</code></td><td><code>ruby tests/unit/run_all.rb</code>, 17 tests</td><td><code>unit.json</code></td></tr>
+              <tr><td><code>phase1-storage</code></td><td>rootfs and <code>ruby build/phase1.rb bench</code></td><td>compression report and method summary</td></tr>
+              <tr><td><code>phase1-desktop</code></td><td>fetch, rootfs, desktop, disk, budget, BIOS and UEFI smokes, persistence, negative case, recovery</td><td>reports and serial logs</td></tr>
               <tr><td><code>phase0-boot</code></td><td>Phase 0 hybrid ISO build and smoke regression</td><td>Phase 0 reports, logs and ISO</td></tr>
             </tbody>
           </table>
@@ -195,10 +193,9 @@ build/        Ruby builders, phase1 disk/rootfs/bench, desktop, limine fetch, lo
 core/config/  declarative configuration language parser
 core/transactions/  Phase 2 transaction CLI, in review
 desktop/dwm/  Stainless dwm fork config for upstream dwm 6.8
-docs/         requirements, progress, decisions, architecture and this site
+docs/         requirements, progress, decisions and this site
 licenses/     component licence inventory, scaffold
-tests/        unit tests and image harnesses
-Makefile      orchestration targets</code></pre>
+tests/        unit tests and image harnesses</code></pre>
       </section>
 
     </div>
@@ -219,7 +216,7 @@ Makefile      orchestration targets</code></pre>
       </div>
       <div class="rail-section">
         <p class="rail-title">Rule</p>
-        <p>Unimplemented targets fail explicitly. No silent no-ops and no host-generated success markers.</p>
+        <p>No silent no-ops and no host-generated success markers.</p>
       </div>
     </aside>
   </div>

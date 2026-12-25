@@ -150,10 +150,10 @@ not CI-verified (see progress.md rule).
 | 62 | Portable drive adapts to new PC | profiles | detect changes, reuse profiles | UNTESTED (not implemented) | — |
 | 63 | Extra drives suggested by placement | installer | — | UNTESTED (not implemented) | — |
 | 64 | Ruby + C++ | build tooling Ruby; native tools C | Ruby 3.2 orchestration in CI; dwm fork (upstream C, MIT/X) and original Pelican/Narwhal in C compiled and run in guest; no C++ component yet | PASS | T-P1-02/04; T-P0-01..04 |
-| 65 | Make orchestration | `Makefile` | help first; phase0 targets plus desktop/phase1-rootfs/phase1-bench/phase1-disk/phase1-smoke-bios/phase1-smoke-uefi/phase1-persist/phase1-negative run in CI; unimplemented targets fail explicitly | PASS | CI jobs phase0-boot, phase1-storage, phase1-desktop |
+| 65 | Ruby script orchestration | `build/`, `tests/`, `.github/workflows/ci.yml` | Ruby build and test scripts invoked directly in CI; each script does real work or fails loudly | PASS | CI jobs phase0-boot, phase1-storage, phase1-desktop |
 | 66 | Component-specific licences | `licenses/` | inventory + notices | UNTESTED (scaffold only) | — |
 | 67 | Monorepo | repository layout | layout created and pushed to `CDRchickenpasty/stainless-linux` | PASS | commit cab095f |
-| 68 | Release outputs (USB raw, source archive, checksums+signatures, hybrid ISO) | `release` target | `make release` fails explicitly; Phase 1 GPT disk image and Phase 0 hybrid ISO exist, no USB raw image, source archive or signed release | UNTESTED (not implemented) | — |
+| 68 | Release outputs (USB raw, source archive, checksums+signatures, hybrid ISO) | release scripts | release outputs not implemented; Phase 1 GPT disk image and Phase 0 hybrid ISO exist, no USB raw image, source archive or signed release | UNTESTED (not implemented) | — |
 | 69 | Full regression suite | `tests/`, CI | CI runs unit (17 tests incl. T-L-01..04 ledger audit), phase0-boot (BIOS/UEFI ISO), phase1-storage, phase1-desktop (BIOS/UEFI disk, persist, negative, budget T-P1-09); desktop/failure-injection/interruption matrices still incomplete | UNTESTED (partial) | T-U-01; T-L-01..04; T-P0-*; T-P1-* |
 | 70 | Benchmark and escalate deviations | docs/decisions.md | deviations escalated before adoption | UNTESTED (process rule) | — |
 | 71 | Boxes signature feature | `core/boxes/` | pack/verify/restore offline round-trip | UNTESTED (not implemented) | — |
