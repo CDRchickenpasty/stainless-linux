@@ -3,173 +3,155 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Roadmap &amp; principles &middot; Stainless Linux</title>
-  <meta name="description" content="Stainless Linux roadmap by phase, design principles, documented trade-offs and open gaps.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#d6dbde">
+  <title>Roadmap · Stainless Linux</title>
+  <meta name="description" content="Stainless Linux phase roadmap, design principles, recorded trade-offs and open gaps.">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="masthead">
-  <div class="wrap masthead-inner">
+<header class="site-header">
+  <div class="frame header-row">
     <a class="brand" href="./" aria-label="Stainless Linux home">
-      <img class="brand-mark" src="assets/mark.svg" alt="" width="40" height="40">
-      <span class="brand-text">
-        <strong>Stainless Linux</strong>
-        <small>Independent x86-64 Linux desktop</small>
-      </span>
+      <img class="brand-mark" src="assets/mark.svg" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · verified 85f0847</span>
     </a>
-    <div class="masthead-right">
-      <span class="status-pill">Phase 1 verified &middot; 85f0847</span>
-      <a class="gh-link" href="https://github.com/CDRchickenpasty/stainless-linux">Source on GitHub &nearr;</a>
-    </div>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="roadmap.html" aria-current="page">Roadmap</a>
+      <a href="docs.html">Docs</a>
+      <a class="nav-ext" href="https://github.com/CDRchickenpasty/stainless-linux">GitHub ↗</a>
+    </nav>
   </div>
-  <nav class="wrap primary-nav" aria-label="Primary">
-    <a href="./">Home</a><span aria-hidden="true">::</span>
-    <a href="architecture.html">Architecture</a><span aria-hidden="true">::</span>
-    <a href="verification.html">Verification</a><span aria-hidden="true">::</span>
-    <a href="build.html">Build</a><span aria-hidden="true">::</span>
-    <a href="roadmap.html" aria-current="page">Roadmap</a><span aria-hidden="true">::</span>
-    <a href="docs.html">Documentation</a>
-  </nav>
 </header>
 
-<main id="main">
+<main id="main" class="frame sheet">
 
   <div class="page-head">
-    <div class="wrap">
-      <p class="breadcrumb"><a href="./">Home</a> / Roadmap</p>
-      <p class="eyebrow">Roadmap &amp; principles &middot; slow, verified, legible</p>
-      <h1>Slow, verified, and written down.</h1>
-      <p class="lede">Seventy-two binding decisions and a phase plan govern Stainless Linux. A phase counts only when its tests pass inside the guest, its ledgers are updated, and CI is green &mdash; not when the code merely exists.</p>
-    </div>
+    <p class="crumb"><a href="./">Home</a> / Roadmap</p>
+    <h1 class="page-title">Where the project is, and what comes next</h1>
+    <p class="page-lede">Seventy-two binding decisions and eight phases govern Stainless Linux. A phase counts only when its tests pass inside the guest, its ledgers are updated and CI is green; code that merely exists stays marked in review.</p>
   </div>
 
-  <div class="wrap doc-grid">
-    <div>
+  <div class="doc-layout">
+    <div class="doc-main">
 
-      <section class="section" style="padding-top:34px">
-        <div class="section-head">
-          <h2>Phases</h2>
-          <span class="section-index">01 / status</span>
-        </div>
+      <section>
+        <h2>Phases</h2>
         <div class="table-wrap">
           <table>
-            <caption>Phase status at the verified baseline 85f0847</caption>
-            <thead><tr><th>Phase</th><th>Scope</th><th>Status</th></tr></thead>
+            <caption>Phase status at verified revision 85f0847</caption>
+            <thead>
+              <tr><th scope="col">Phase</th><th scope="col">Scope</th><th scope="col">State</th></tr>
+            </thead>
             <tbody>
-              <tr><td class="num">0</td><td>Boot path: pinned Limine v12.12.0 hybrid ISO, BIOS + UEFI, runit console, negative harness tests</td><td><span class="tag tag-ok">Verified</span> run 51534186576, <code>cab095f</code></td></tr>
-              <tr><td class="num">1</td><td>Storage foundation and minimal desktop: SquashFS zstd-15 root, Btrfs data, Xorg + dwm fork, fish, PipeWire/WirePlumber, Firefox ESR, Pelican, Narwhal</td><td><span class="tag tag-ok">Verified</span> run 51691832682, <code>85f0847</code></td></tr>
-              <tr><td class="num">2</td><td>Btrfs snapshot journal, transaction service, boot health, safe mode, opt-in automatic rollback</td><td><span class="tag tag-warn">In review</span> code in <code>c34061f</code>; tests <code>T-P2-01&hellip;06</code> still UNTESTED in the ledger</td></tr>
-              <tr><td class="num">3</td><td>Graphical installer, recovery, install modes</td><td><span class="tag">Planned</span></td></tr>
-              <tr><td class="num">4</td><td>Driver manager, hardware support, portability, RAM boot, network candidate benchmark</td><td><span class="tag">Planned</span></td></tr>
-              <tr><td class="num">5</td><td>Applications, Boxes pack/verify/restore, office and documentation chooser</td><td><span class="tag">Planned</span></td></tr>
-              <tr><td class="num">6</td><td>Optimisation, per-codec guest boot benchmarks, compression tuning, similarity audit</td><td><span class="tag">Planned</span></td></tr>
-              <tr><td class="num">7</td><td>Signed release artifacts, USB raw image, source archive, notices and licence audit</td><td><span class="tag">Planned</span></td></tr>
+              <tr><td class="num">0</td><td>Boot path: pinned Limine v12.12.0 hybrid ISO, BIOS and UEFI, runit console, negative harness tests</td><td><span class="stamp">Verified</span> run 51534186576, <code>cab095f</code></td></tr>
+              <tr><td class="num">1</td><td>Storage foundation and minimal desktop: SquashFS zstd-15 root, Btrfs data, Xorg with dwm fork, fish, PipeWire, Firefox ESR, Pelican and Narwhal</td><td><span class="stamp">Verified</span> run 51691832682, <code>85f0847</code></td></tr>
+              <tr><td class="num">2</td><td>Btrfs snapshot journal, transaction service, boot health, safe mode and opt-in automatic rollback</td><td><span class="stamp accent">In review</span> code in <code>c34061f</code>; T-P2-01 to 06 untested in the ledger</td></tr>
+              <tr><td class="num">3</td><td>Graphical installer, recovery and install modes</td><td><span class="stamp muted">Planned</span></td></tr>
+              <tr><td class="num">4</td><td>Driver manager, hardware support, portability, RAM boot and the network candidate benchmark</td><td><span class="stamp muted">Planned</span></td></tr>
+              <tr><td class="num">5</td><td>Applications, Boxes pack, verify and restore, office and documentation chooser</td><td><span class="stamp muted">Planned</span></td></tr>
+              <tr><td class="num">6</td><td>Optimisation, per-codec guest boot benchmarks, compression tuning and the similarity audit</td><td><span class="stamp muted">Planned</span></td></tr>
+              <tr><td class="num">7</td><td>Signed release artifacts, USB raw image, source archive and notices</td><td><span class="stamp muted">Planned</span></td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Phase 2 in review</h2>
-          <span class="section-index">02 / next</span>
-        </div>
+      <section>
+        <h2>Phase 2 in review</h2>
         <p>Commit <code>c34061f</code> merges the first Phase 2 implementation on top of the verified Phase 1 baseline. It is deliberately not counted as verified yet.</p>
-        <div class="card-grid">
-          <article class="card">
-            <h3>Transaction snapshots</h3>
-            <p>A persistent <code>@snapshots</code> Btrfs subvolume would hold read-only snapshot pairs of <code>@config</code> and <code>@appdata</code> taken before changes, plus per-transaction manifests and a journal. <code>@home</code> stays outside the pair so user documents survive.</p>
-          </article>
-          <article class="card">
-            <h3>Boot health and safe mode</h3>
-            <p>Each boot marks booting; the guest marks healthy only after tests pass. Two consecutive failed boots would enter safe mode without touching data, unless the opt-in <code>automatic_rollback true</code> recipe switch is set.</p>
-          </article>
-          <article class="card">
-            <h3>CLI surface</h3>
-            <p><code>stainless-txn</code> provides <code>begin</code>, <code>commit</code>, <code>abort</code>, <code>restore</code>, <code>status</code>, <code>list</code>, <code>mark-healthy</code> and <code>safe-mode</code>; a shell tool with no extra packages, inside the reserved root budget.</p>
-          </article>
-          <article class="card">
-            <h3>Pending verification</h3>
-            <p>Tests T-P2-01&hellip;06 cover snapshot pair, manifest/journal, restore + sentinel preservation, BIOS safe mode after two failed boots, UEFI opt-in auto rollback and the recovery target. They remain UNTESTED until CI and the ledgers record them.</p>
-          </article>
+        <div class="ledger">
+          <div class="ledger-row">
+            <div class="ledger-title">Paired snapshots and manifests</div>
+            <p class="ledger-copy">A persistent <code>@snapshots</code> Btrfs subvolume holds read-only snapshot pairs of <code>@config</code> and <code>@appdata</code> taken before changes, with per-transaction manifests and a journal. <code>@home</code> stays outside the pair so user documents survive.</p>
+            <div class="ledger-status"><span class="stamp dashed">Untested</span></div>
+          </div>
+          <div class="ledger-row">
+            <div class="ledger-title">Boot health and safe mode</div>
+            <p class="ledger-copy">Each boot marks itself booting and the guest marks healthy only after tests pass. Two failed boots in a row enter safe mode without touching data, unless the opt-in <code>automatic_rollback true</code> recipe switch is set.</p>
+            <div class="ledger-status"><span class="stamp dashed">Untested</span></div>
+          </div>
+          <div class="ledger-row">
+            <div class="ledger-title">stainless-txn command</div>
+            <p class="ledger-copy">A shell CLI provides <code>begin</code>, <code>commit</code>, <code>abort</code>, <code>restore</code>, <code>status</code>, <code>list</code>, <code>mark-healthy</code> and <code>safe-mode</code>. No new packages; the root image stays inside the reserved budget.</p>
+            <div class="ledger-status"><span class="stamp dashed">Untested</span></div>
+          </div>
         </div>
+        <p>The recovery matrix covers snapshot pair, manifest and journal, restore with sentinel preservation, BIOS safe mode after two failed boots, UEFI opt-in rollback and the recovery target. It becomes verified when CI and the ledgers record it.</p>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Design principles</h2>
-          <span class="section-index">03 / how decisions are made</span>
-        </div>
-        <ul class="clean-list">
-          <li><strong>Stability before new features.</strong> Preserve working behaviour; every change is regression-tested, and failures are fixed before the next feature.</li>
-          <li><strong>Never fake success.</strong> No placeholder data, no host-generated success markers, no implied verification. Unmeasured means UNTESTED; missing hardware means BLOCKED.</li>
-          <li><strong>Pinned and reproducible.</strong> Debian snapshot + archive signing key, Limine tarball sha256 + GPG, dwm tarball sha256; the image is assembled by in-repo builders, never modified by hand.</li>
-          <li><strong>Read-only root, explicit writable state.</strong> System generation is an immutable compressed image; persistent state lives only in named Btrfs subvolumes; disposable state lives in tmpfs.</li>
-          <li><strong>Smallest sufficient components.</strong> x86-64 only, glibc, runit and BusyBox, custom dwm fork, original small C tools. Every helper justified; optional helpers should only run when needed.</li>
-          <li><strong>Lightness and speed.</strong> Memory is priority #1, compatibility #3, gaming #5, storage #6, boot speed #12 in the documented conflict order. When goals collide, the trade-off is recorded (see D-010, D-014, D-015).</li>
-          <li><strong>Granular control, one reusable engine.</strong> The declarative Stainless recipe language describes all configurable state; the GUI store and CLI call the same transaction and configuration engine.</li>
-          <li><strong>Boxes without lock-in.</strong> Long term: applications packaged into self-contained offline Boxes that can be put away and restored while the core system recovers independently.</li>
+      <section>
+        <h2>Design principles</h2>
+        <ul class="list-plain">
+          <li><strong>Stability before new features.</strong> Working behaviour is preserved and regression-tested; failures are fixed before the next feature lands.</li>
+          <li><strong>No invented success.</strong> No placeholder data, no host-generated markers, no implied verification. Unmeasured means untested and missing hardware means blocked.</li>
+          <li><strong>Pinned and reproducible.</strong> Archive keyring, Limine tarball and dwm tarball are hash-pinned and verified; the image is assembled by in-repo builders, never patched by hand.</li>
+          <li><strong>Read-only root, explicit writable state.</strong> The system generation is an immutable compressed image. Persistent state lives only in named Btrfs subvolumes; disposable state lives in tmpfs.</li>
+          <li><strong>Smallest sufficient components.</strong> x86-64 only, glibc, runit and BusyBox, a custom dwm fork and small original C tools. Every helper has to justify itself.</li>
+          <li><strong>Lightness over convenience.</strong> The documented conflict order ranks memory first, compatibility third, gaming fifth, storage sixth and boot speed twelfth. When goals collide the trade-off is recorded, as in D-010, D-014 and D-015.</li>
+          <li><strong>One reusable engine.</strong> The declarative Stainless recipe language describes configurable state; the store and CLI call the same transaction and configuration engine.</li>
+          <li><strong>Boxes without lock-in.</strong> Applications become self-contained offline Boxes that can be put away and restored while core recovery stays independent.</li>
         </ul>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Recorded trade-offs and open work</h2>
-          <span class="section-index">04 / decisions</span>
-        </div>
+      <section>
+        <h2>Recorded trade-offs</h2>
         <div class="table-wrap">
           <table>
-            <caption>Notable decision records (full log in docs/decisions.md)</caption>
-            <thead><tr><th>ID</th><th>Record</th><th>State</th></tr></thead>
+            <caption>Selected decision records; the full log is in docs/decisions.md</caption>
+            <thead>
+              <tr><th scope="col">ID</th><th scope="col">Record</th><th scope="col">State</th></tr>
+            </thead>
             <tbody>
-              <tr><td><code>D-007</code></td><td>Phase 1 storage configuration selected from a measured SquashFS/EROFS codec matrix</td><td>Verified</td></tr>
-              <tr><td><code>D-010</code></td><td>zstd-15 chosen over xz-bcj for build time and cold-sample latency; PROVISIONAL until per-codec guest boot times are measured (T-P1-10)</td><td>Provisional</td></tr>
-              <tr><td><code>D-011</code></td><td>systemd/udev packages under runit: each affected package listed as runit-supplied, partial or unsupported; gap not closed</td><td>Open gap</td></tr>
-              <tr><td><code>D-012</code></td><td>Network benchmark scope gap: only cold DHCP checked; reconnect and Wi-Fi switching pending</td><td>Open gap</td></tr>
-              <tr><td><code>D-013</code></td><td>Binding root partition budget: 412 MiB with 24 MiB reserved for Phase 2 (&le;8 MiB) and Phase 3 (&le;16 MiB), asserted in CI</td><td>Verified</td></tr>
-              <tr><td><code>D-014</code></td><td>GLX/DRI disabled to meet the RAM target; Firefox window verified, WebGL/video and gaming untested</td><td>Trade-off</td></tr>
-              <tr><td><code>D-015</code></td><td>PipeWire/WirePlumber idle cost 19,920 kB flagged for on-demand start (T-P1-19)</td><td>Candidate</td></tr>
-              <tr><td><code>D-016</code></td><td>Phase 2 transaction store, boot health and recovery policy design</td><td>In review</td></tr>
+              <tr><td class="num">D-007</td><td>Storage configuration chosen from a measured SquashFS and EROFS codec matrix</td><td><span class="stamp">Verified</span></td></tr>
+              <tr><td class="num">D-010</td><td>zstd-15 over xz-bcj for build time and cold sample latency; provisional until per-codec guest boot times are measured (T-P1-10)</td><td><span class="stamp accent">Provisional</span></td></tr>
+              <tr><td class="num">D-011</td><td>systemd and udev packages under runit: each affected package is runit-supplied, partial or unsupported; the gap is not closed</td><td><span class="stamp">Open gap</span></td></tr>
+              <tr><td class="num">D-012</td><td>Network benchmark scope: only cold DHCP is checked; reconnect and Wi-Fi switching are pending</td><td><span class="stamp">Open gap</span></td></tr>
+              <tr><td class="num">D-013</td><td>Root partition budget: 412 MiB with 24 MiB reserved for Phase 2 and 3, asserted in CI</td><td><span class="stamp">Verified</span></td></tr>
+              <tr><td class="num">D-014</td><td>GLX and DRI disabled for the RAM target; Firefox window verified, WebGL, video and gaming untested</td><td><span class="stamp">Trade-off</span></td></tr>
+              <tr><td class="num">D-015</td><td>PipeWire and WirePlumber idle cost of 19,920 kB flagged for on-demand start (T-P1-19)</td><td><span class="stamp dashed">Candidate</span></td></tr>
+              <tr><td class="num">D-016</td><td>Phase 2 transaction store, boot health and recovery policy design</td><td><span class="stamp accent">In review</span></td></tr>
             </tbody>
           </table>
         </div>
-        <p>The full, binding list is the 72-decision <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements register &nearr;</a>; the <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decision log &nearr;</a> records rationale and open measurements.</p>
+        <p>The full binding list is the 72-decision <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements register ↗</a>; rationale and open measurements are in the <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decision log ↗</a>.</p>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>How to follow or contribute</h2>
-          <span class="section-index">05 / source</span>
-        </div>
-        <p>The project lives in a single monorepo on GitHub: builders, boot scripts, desktop tools, tests, ledgers and this site. Issues and pull requests are welcome; the same rules apply to contributions: pin inputs, keep changes small, update the ledgers in the same commit, and never claim unverified functionality.</p>
-        <ul class="clean-list">
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">github.com/CDRchickenpasty/stainless-linux &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Current verified state and evidence ledger &nearr;</a></li>
+      <section>
+        <h2>Following and contributing</h2>
+        <p>The project lives in one monorepo: builders, boot scripts, desktop tools, tests, ledgers and this site. Issues and pull requests are welcome. The same rules apply to contributions: pin inputs, keep changes small, update the ledgers in the same commit, and never claim unverified functionality.</p>
+        <ul class="list-plain">
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">github.com/CDRchickenpasty/stainless-linux ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Current verified state and evidence ledger ↗</a></li>
           <li><a href="build.html">Build and verify locally</a></li>
         </ul>
       </section>
 
     </div>
 
-    <aside aria-label="Page contents">
-      <div class="aside-box">
-        <h2>Next milestone</h2>
-        <p>Phase 2 verification: run the recovery matrix, record T-P2-01&hellip;06, then install/recovery work (Phase 3) inside the 24 MiB headroom budget.</p>
+    <aside class="rail" aria-label="Page details">
+      <div class="rail-section">
+        <p class="rail-title">Next milestone</p>
+        <p>Phase 2 verification: run the recovery matrix, record T-P2-01 to 06, then installer and recovery work inside the 24 MiB reserve.</p>
       </div>
-      <div class="aside-box">
-        <h2>Priority highlights</h2>
-        <p>RAM #1<br>compatibility #3<br>gaming #5<br>storage #6<br>boot speed #12</p>
+      <div class="rail-section">
+        <p class="rail-title">Priority highlights</p>
+        <p>RAM 1<br>compatibility 3<br>gaming 5<br>storage 6<br>boot speed 12</p>
       </div>
-      <div class="aside-box">
-        <h2>More</h2>
+      <div class="rail-section">
+        <p class="rail-title">More</p>
         <ul>
           <li><a href="architecture.html">Architecture</a></li>
           <li><a href="verification.html">Verification</a></li>
-          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="docs.html">Docs index</a></li>
           <li><a href="./">Home</a></li>
         </ul>
       </div>
@@ -178,16 +160,16 @@
 
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-grid">
+<footer class="site-footer">
+  <div class="frame footer-grid">
     <div>
-      <p class="footer-brand">Stainless Linux</p>
-      <p>An independently assembled x86-64 Linux desktop &mdash; pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only SquashFS root and Btrfs data.</p>
-      <p class="fine">Verified baseline <code>85f0847</code> &middot; CI run 51691832682 &middot; static site: no JavaScript, no trackers, system fonts only.</p>
+      <p class="footer-brand"><img src="assets/mark.svg" alt="" width="24" height="24"> Stainless Linux</p>
+      <p class="footer-desc">An independently assembled x86-64 Linux desktop: pinned Debian packages, Limine on BIOS and UEFI, runit, a read-only SquashFS root and Btrfs data.</p>
+      <p class="footer-fine">Verified 85f0847 · CI run 51691832682 · no JavaScript, no trackers</p>
     </div>
     <div class="footer-cols">
-      <div>
-        <h2 class="foot-h">Project</h2>
+      <div class="footer-col">
+        <h2>Project</h2>
         <ul>
           <li><a href="./">Overview</a></li>
           <li><a href="architecture.html">Architecture</a></li>
@@ -195,28 +177,28 @@
           <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </div>
-      <div>
-        <h2 class="foot-h">Build</h2>
+      <div class="footer-col">
+        <h2>Build</h2>
         <ul>
-          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html">Build and verify</a></li>
           <li><a href="build.html#pins">Pinned inputs</a></li>
           <li><a href="build.html#ci">CI workflow</a></li>
-          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="docs.html">Docs index</a></li>
         </ul>
       </div>
-      <div>
-        <h2 class="foot-h">Source</h2>
+      <div class="footer-col">
+        <h2>Source</h2>
         <ul>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Progress ledger &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Evidence ledger ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log ↗</a></li>
         </ul>
       </div>
     </div>
   </div>
-  <div class="wrap footer-legal">
-    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. &copy; 2026 CDRchickenpasty.</p>
+  <div class="frame footer-legal">
+    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 CDRchickenpasty</p>
   </div>
 </footer>
 

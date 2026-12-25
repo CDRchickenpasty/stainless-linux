@@ -3,187 +3,186 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Documentation &middot; Stainless Linux</title>
-  <meta name="description" content="Stainless Linux documentation index: overview, architecture, verification, build guide, requirements and evidence ledgers, decision records and licence status.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#d6dbde">
+  <title>Docs · Stainless Linux</title>
+  <meta name="description" content="Stainless Linux documentation index: site pages, repository registers, reading order, licence status and colophon.">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="masthead">
-  <div class="wrap masthead-inner">
+<header class="site-header">
+  <div class="frame header-row">
     <a class="brand" href="./" aria-label="Stainless Linux home">
-      <img class="brand-mark" src="assets/mark.svg" alt="" width="40" height="40">
-      <span class="brand-text">
-        <strong>Stainless Linux</strong>
-        <small>Independent x86-64 Linux desktop</small>
-      </span>
+      <img class="brand-mark" src="assets/mark.svg" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · verified 85f0847</span>
     </a>
-    <div class="masthead-right">
-      <span class="status-pill">Phase 1 verified &middot; 85f0847</span>
-      <a class="gh-link" href="https://github.com/CDRchickenpasty/stainless-linux">Source on GitHub &nearr;</a>
-    </div>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+      <a class="nav-ext" href="https://github.com/CDRchickenpasty/stainless-linux">GitHub ↗</a>
+    </nav>
   </div>
-  <nav class="wrap primary-nav" aria-label="Primary">
-    <a href="./">Home</a><span aria-hidden="true">::</span>
-    <a href="architecture.html">Architecture</a><span aria-hidden="true">::</span>
-    <a href="verification.html">Verification</a><span aria-hidden="true">::</span>
-    <a href="build.html">Build</a><span aria-hidden="true">::</span>
-    <a href="roadmap.html">Roadmap</a><span aria-hidden="true">::</span>
-    <a href="docs.html" aria-current="page">Documentation</a>
-  </nav>
 </header>
 
-<main id="main">
+<main id="main" class="frame sheet">
 
   <div class="page-head">
-    <div class="wrap">
-      <p class="breadcrumb"><a href="./">Home</a> / Documentation</p>
-      <p class="eyebrow">Documentation &middot; manuals, ledgers, source</p>
-      <h1>Manuals, ledgers and source.</h1>
-      <p class="lede">Text-first documentation in the manner of classic UNIX project sites: a short index of everything, written down plainly, with every verified claim tied to an artifact. Nothing here is hidden behind an account.</p>
-    </div>
+    <p class="crumb"><a href="./">Home</a> / Docs</p>
+    <h1 class="page-title">Manuals, registers and source</h1>
+    <p class="page-lede">Every claim on this site traces back to a file in the repository. This page is the index to those files and to the other pages on the site.</p>
   </div>
 
-  <div class="wrap doc-grid">
-    <div>
+  <div class="doc-layout">
+    <div class="doc-main">
 
-      <section class="section" style="padding-top:34px">
-        <div class="section-head">
-          <h2>Documentation index</h2>
-          <span class="section-index">01 / all pages</span>
-        </div>
-        <div class="link-index">
-          <p class="linkline"><span class="grp">Introduction</span> <a href="./">overview</a><span class="sep">&middot;</span><a href="architecture.html">architecture</a><span class="sep">&middot;</span><a href="verification.html">verification &amp; evidence</a><span class="sep">&middot;</span><a href="roadmap.html">roadmap &amp; principles</a></p>
-          <p class="linkline"><span class="grp">Building</span> <a href="build.html">build &amp; verify guide</a><span class="sep">&middot;</span><a href="build.html#tools">host tools</a><span class="sep">&middot;</span><a href="build.html#pins">pinned inputs</a><span class="sep">&middot;</span><a href="build.html#ci">CI workflow</a></p>
-          <p class="linkline"><span class="grp">Registers</span> <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements (72 decisions) &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">progress &amp; evidence ledger &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decision records &nearr;</a></p>
-          <p class="linkline"><span class="grp">Source</span> <a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/architecture.md">architecture.md &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/Makefile">Makefile &nearr;</a><span class="sep">&middot;</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/licenses/README.md">licence inventory &nearr;</a></p>
+      <section>
+        <h2>Documentation index</h2>
+        <div class="index-block">
+          <div class="index-row">
+            <div class="index-label">Introduction</div>
+            <div class="index-links"><a href="./">overview</a><span class="sep">·</span><a href="architecture.html">architecture</a><span class="sep">·</span><a href="verification.html">verification and evidence</a><span class="sep">·</span><a href="roadmap.html">roadmap and principles</a></div>
+          </div>
+          <div class="index-row">
+            <div class="index-label">Building</div>
+            <div class="index-links"><a href="build.html">build and verify guide</a><span class="sep">·</span><a href="build.html#tools">host tools</a><span class="sep">·</span><a href="build.html#pins">pinned inputs</a><span class="sep">·</span><a href="build.html#ci">CI workflow</a></div>
+          </div>
+          <div class="index-row">
+            <div class="index-label">Registers</div>
+            <div class="index-links"><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements, 72 decisions ↗</a><span class="sep">·</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">progress and evidence ledger ↗</a><span class="sep">·</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decision records ↗</a></div>
+          </div>
+          <div class="index-row">
+            <div class="index-label">Source</div>
+            <div class="index-links"><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository ↗</a><span class="sep">·</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/architecture.md">architecture.md ↗</a><span class="sep">·</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/Makefile">Makefile ↗</a><span class="sep">·</span><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/licenses/README.md">licence inventory ↗</a></div>
+          </div>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>On this site</h2>
-          <span class="section-index">02 / pages</span>
-        </div>
+      <section>
+        <h2>Pages on this site</h2>
         <div class="table-wrap">
           <table>
-            <caption>Website pages</caption>
-            <thead><tr><th>Page</th><th>What it covers</th></tr></thead>
+            <caption>Static pages in docs/</caption>
+            <thead>
+              <tr><th scope="col">Page</th><th scope="col">Contents</th></tr>
+            </thead>
             <tbody>
-              <tr><td><a href="./">Home</a></td><td>What Stainless Linux is, why it is built this way, verified baseline, dispatches and link index.</td></tr>
-              <tr><td><a href="architecture.html">Architecture</a></td><td>Boot chain, module closure, GPT disk layout, runit services, desktop stack, Phase 2 additions in review.</td></tr>
-              <tr><td><a href="verification.html">Verification</a></td><td>Fail-closed QEMU harnesses, test matrix, artifact digests, measurements, codec comparison, honest limitations.</td></tr>
-              <tr><td><a href="build.html">Build &amp; verify</a></td><td>Host tools, make targets, pinned inputs, build pipeline steps, CI jobs, outputs and repository layout.</td></tr>
+              <tr><td><a href="./">Home</a></td><td>What Stainless Linux is, the verified inspection record, dispatches and this link index.</td></tr>
+              <tr><td><a href="architecture.html">Architecture</a></td><td>Boot chain, module closure, GPT disk layout, runit services, desktop stack and Phase 2 additions in review.</td></tr>
+              <tr><td><a href="verification.html">Verification</a></td><td>Method, test matrix, artifact digests, measurements, codec comparison and open items.</td></tr>
+              <tr><td><a href="build.html">Build</a></td><td>Host tools, make targets, pinned inputs, pipeline steps, CI jobs and repository layout.</td></tr>
               <tr><td><a href="roadmap.html">Roadmap</a></td><td>Phase status, Phase 2 in review, design principles, trade-offs and open gaps.</td></tr>
-              <tr><td><a href="docs.html">Documentation</a></td><td>This index.</td></tr>
+              <tr><td><a href="docs.html">Docs</a></td><td>This index.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Repository ledgers</h2>
-          <span class="section-index">03 / traceability</span>
-        </div>
+      <section>
+        <h2>Repository registers</h2>
         <div class="table-wrap">
           <table>
-            <caption>Markdown documents in docs/</caption>
-            <thead><tr><th>File</th><th>Purpose</th></tr></thead>
+            <caption>Markdown ledgers in docs/</caption>
+            <thead>
+              <tr><th scope="col">File</th><th scope="col">Purpose</th></tr>
+            </thead>
             <tbody>
-              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements.md &nearr;</a></td><td>Maps the 72 binding product decisions to components, acceptance criteria, test IDs, status and evidence, with an auditable PASS ID list.</td></tr>
-              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">progress.md &nearr;</a></td><td>Verified revision and HEAD rule, PASS/FAIL/SKIP/BLOCKED/UNTESTED counts, artifact digests, measurements, corrections and reproduction commands.</td></tr>
-              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decisions.md &nearr;</a></td><td>Decision records D-001 onward: snapshot pins, storage choice (provisional), systemd/udev gap, root headroom budget, GLX trade-off, network scope, audio idle cost, Phase 2 design.</td></tr>
-              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/architecture.md">architecture.md &nearr;</a></td><td>Source-level description of the verified boot chain, disk layout, services and verification flow.</td></tr>
-              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/licenses/README.md">licenses/README.md &nearr;</a></td><td>Component licence inventory scaffold; audit required before any release.</td></tr>
+              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">requirements.md ↗</a></td><td>Maps the 72 binding product decisions to components, acceptance criteria, test IDs, status and evidence, with an auditable pass ID list.</td></tr>
+              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">progress.md ↗</a></td><td>Verified revision and HEAD rule, pass, fail, skip, blocked and untested counts, artifact digests, measurements, corrections and reproduction commands.</td></tr>
+              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">decisions.md ↗</a></td><td>Decision records from D-001 onward: snapshot pins, storage choice, systemd and udev gap, headroom budget, GLX trade-off, network scope, audio cost, Phase 2 design.</td></tr>
+              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/architecture.md">architecture.md ↗</a></td><td>Source-level description of the verified boot chain, disk layout, services and verification flow.</td></tr>
+              <tr><td><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/licenses/README.md">licenses/README.md ↗</a></td><td>Component licence inventory scaffold; an audit is required before any release.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>How to read the ledgers</h2>
-          <span class="section-index">04 / newcomers</span>
-        </div>
+      <section>
+        <h2>How to read the ledgers</h2>
         <ol class="steps">
           <li class="step">
-            <h3>Start with the verified baseline</h3>
-            <p>Open <code>docs/progress.md</code> and read the verified-revision rule and the PASS ID list. A commit counts as verified only when its CI run is green; HEAD may be ahead only if docs-only.</p>
+            <div>
+              <div class="step-title">Start with the verified baseline</div>
+              <p class="step-copy">Open <code>docs/progress.md</code> and read the verified-revision rule and the pass ID list. A commit counts as verified only when its CI run is green; HEAD may lead it only for documentation changes.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Check what a claim rests on</h3>
-            <p>Each test ID in <code>docs/requirements.md</code> names its scope, status and evidence path under <code>out/reports/</code> or <code>out/logs/</code>. Anything unmeasured is marked UNTESTED; a missing prerequisite is BLOCKED.</p>
+            <div>
+              <div class="step-title">Check what a claim rests on</div>
+              <p class="step-copy">Each test ID in <code>docs/requirements.md</code> names its scope, status and evidence path under <code>out/reports/</code> or <code>out/logs/</code>. Unmeasured items stay untested; missing prerequisites are blocked.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Read the trade-offs</h3>
-            <p><code>docs/decisions.md</code> records why choices were made and what remains provisional &mdash; for example the zstd-15 codec choice, GLX/DRI being disabled for RAM, and the systemd/udev gap under runit.</p>
+            <div>
+              <div class="step-title">Read the trade-offs</div>
+              <p class="step-copy"><code>docs/decisions.md</code> explains why choices were made and what remains provisional: the zstd-15 codec choice, GLX and DRI being disabled to meet the RAM figure, and the systemd and udev gap under runit.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Reproduce inside the guest</h3>
-            <p>The <a href="build.html">build &amp; verify guide</a> lists the host tools and make targets; the <a href="verification.html">verification page</a> explains the guest markers and fail-closed harnesses.</p>
+            <div>
+              <div class="step-title">Reproduce inside the guest</div>
+              <p class="step-copy">The <a href="build.html">build guide</a> lists host tools and make targets; the <a href="verification.html">verification page</a> explains the guest markers and fail-closed harnesses.</p>
+            </div>
           </li>
         </ol>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Licences and release status</h2>
-          <span class="section-index">05 / legal</span>
-        </div>
-        <div class="notice warn">
-          <p><strong>No release is authorised yet.</strong> The licence inventory is a scaffold to be audited against every pinned artifact before any release. Upstream components (Limine, Debian packages, dwm, Firefox ESR, PipeWire, WirePlumber, and others) keep their own licences and notices; the original code in this repository is planned for component-specific licensing before release. A signed release, source archive and USB image do not exist yet.</p>
+      <section>
+        <h2>Licences and release status</h2>
+        <div class="note">
+          <p><strong>No release is authorised yet.</strong> The licence inventory is a scaffold to be audited against every pinned artifact before any release. Upstream components such as Limine, Debian packages, dwm, Firefox ESR, PipeWire and WirePlumber keep their own licences and notices. A signed release, source archive and USB image do not exist yet.</p>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>About this website</h2>
-          <span class="section-index">06 / colophon</span>
-        </div>
-        <p>This is a hand-written static site: plain HTML and one stylesheet, no JavaScript, no analytics, no external fonts or CDNs. Light and dark themes follow the system preference. It is designed in the spirit of classic UNIX and BSD project pages &mdash; the terse, link-dense Cavazza Wiki of <strong>CRUX</strong>, the institutional project structure of <strong>FreeBSD</strong>, the ASCII-flavoured utilitarianism of <strong>Bedrock Linux</strong>, and the text-first hierarchical index of <strong>Plan 9 from Bell Labs</strong> &mdash; with the stainless-steel and ocean palette of the Stainless desktop. No text, code or artwork from those sites is copied.</p>
-        <p>The site lives in <code>docs/</code> of the Stainless Linux repository and is intended to be published with GitHub Pages (source: <code>main</code>, folder <code>/docs</code>).</p>
+      <section>
+        <h2>About this site</h2>
+        <p>This is a hand-written static site: HTML and one stylesheet, no JavaScript, no analytics and no external requests at runtime. Fonts are self-hosted IBM Plex (IBM Plex Sans, Sans Condensed and Mono) under the SIL Open Font License 1.1; the licence text ships in <a href="assets/fonts/LICENSE-IBM-Plex.txt">assets/fonts</a>. The site lives in <code>docs/</code> and is published with GitHub Pages from the <code>main</code> branch, <code>/docs</code> folder.</p>
+        <p>The visual direction is a machine-shop inspection sheet: a cold steel ground, a printed paper sheet, ink hairlines, status stamps and a single oxide accent for the parts that carry the decision. It takes cues from classic UNIX and BSD project pages as well as the <a href="https://github.com/heydamir/unslop">unslop</a> and <a href="https://github.com/mankidev/antialgorithm">antialgorithm</a> design methods. No text or artwork from other projects is copied.</p>
       </section>
 
     </div>
 
-    <aside aria-label="Page contents">
-      <div class="aside-box">
-        <h2>Start here</h2>
+    <aside class="rail" aria-label="Page details">
+      <div class="rail-section">
+        <p class="rail-title">Start here</p>
         <ul>
           <li><a href="./">Overview</a></li>
           <li><a href="architecture.html">Architecture</a></li>
           <li><a href="verification.html">Verification</a></li>
-          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html">Build and verify</a></li>
           <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </div>
-      <div class="aside-box">
-        <h2>Verified baseline</h2>
-        <p><code>85f0847</code><br>CI run 51691832682<br>23 PASS &middot; 1 BLOCKED &middot; 7 UNTESTED</p>
+      <div class="rail-section">
+        <p class="rail-title">Verified baseline</p>
+        <p><code>85f0847</code><br>CI run 51691832682<br>23 pass, 1 blocked, 7 untested</p>
       </div>
-      <div class="aside-box">
-        <h2>Source</h2>
-        <p><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a></p>
+      <div class="rail-section">
+        <p class="rail-title">Source</p>
+        <p><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository ↗</a></p>
       </div>
     </aside>
   </div>
 
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-grid">
+<footer class="site-footer">
+  <div class="frame footer-grid">
     <div>
-      <p class="footer-brand">Stainless Linux</p>
-      <p>An independently assembled x86-64 Linux desktop &mdash; pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only SquashFS root and Btrfs data.</p>
-      <p class="fine">Verified baseline <code>85f0847</code> &middot; CI run 51691832682 &middot; static site: no JavaScript, no trackers, system fonts only.</p>
+      <p class="footer-brand"><img src="assets/mark.svg" alt="" width="24" height="24"> Stainless Linux</p>
+      <p class="footer-desc">An independently assembled x86-64 Linux desktop: pinned Debian packages, Limine on BIOS and UEFI, runit, a read-only SquashFS root and Btrfs data.</p>
+      <p class="footer-fine">Verified 85f0847 · CI run 51691832682 · no JavaScript, no trackers</p>
     </div>
     <div class="footer-cols">
-      <div>
-        <h2 class="foot-h">Project</h2>
+      <div class="footer-col">
+        <h2>Project</h2>
         <ul>
           <li><a href="./">Overview</a></li>
           <li><a href="architecture.html">Architecture</a></li>
@@ -191,28 +190,28 @@
           <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </div>
-      <div>
-        <h2 class="foot-h">Build</h2>
+      <div class="footer-col">
+        <h2>Build</h2>
         <ul>
-          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html">Build and verify</a></li>
           <li><a href="build.html#pins">Pinned inputs</a></li>
           <li><a href="build.html#ci">CI workflow</a></li>
-          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="docs.html">Docs index</a></li>
         </ul>
       </div>
-      <div>
-        <h2 class="foot-h">Source</h2>
+      <div class="footer-col">
+        <h2>Source</h2>
         <ul>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Progress ledger &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Evidence ledger ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log ↗</a></li>
         </ul>
       </div>
     </div>
   </div>
-  <div class="wrap footer-legal">
-    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. &copy; 2026 CDRchickenpasty.</p>
+  <div class="frame footer-legal">
+    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 CDRchickenpasty</p>
   </div>
 </footer>
 

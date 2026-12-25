@@ -3,218 +3,202 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Architecture &middot; Stainless Linux</title>
-  <meta name="description" content="Stainless Linux boot chain, disk layout, module closure, runtime services and desktop stack.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#d6dbde">
+  <title>Architecture · Stainless Linux</title>
+  <meta name="description" content="Stainless Linux boot chain, disk layout, module closure, runit services and desktop stack at the verified 85f0847 baseline.">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="masthead">
-  <div class="wrap masthead-inner">
+<header class="site-header">
+  <div class="frame header-row">
     <a class="brand" href="./" aria-label="Stainless Linux home">
-      <img class="brand-mark" src="assets/mark.svg" alt="" width="40" height="40">
-      <span class="brand-text">
-        <strong>Stainless Linux</strong>
-        <small>Independent x86-64 Linux desktop</small>
-      </span>
+      <img class="brand-mark" src="assets/mark.svg" alt="" width="28" height="28">
+      <span class="brand-name">Stainless Linux</span>
+      <span class="brand-tag">x86-64 · verified 85f0847</span>
     </a>
-    <div class="masthead-right">
-      <span class="status-pill">Phase 1 verified &middot; 85f0847</span>
-      <a class="gh-link" href="https://github.com/CDRchickenpasty/stainless-linux">Source on GitHub &nearr;</a>
-    </div>
+    <nav class="header-nav" aria-label="Primary">
+      <a href="./">Home</a>
+      <a href="architecture.html" aria-current="page">Architecture</a>
+      <a href="verification.html">Verification</a>
+      <a href="build.html">Build</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="docs.html">Docs</a>
+      <a class="nav-ext" href="https://github.com/CDRchickenpasty/stainless-linux">GitHub ↗</a>
+    </nav>
   </div>
-  <nav class="wrap primary-nav" aria-label="Primary">
-    <a href="./">Home</a><span aria-hidden="true">::</span>
-    <a href="architecture.html" aria-current="page">Architecture</a><span aria-hidden="true">::</span>
-    <a href="verification.html">Verification</a><span aria-hidden="true">::</span>
-    <a href="build.html">Build</a><span aria-hidden="true">::</span>
-    <a href="roadmap.html">Roadmap</a><span aria-hidden="true">::</span>
-    <a href="docs.html">Documentation</a>
-  </nav>
 </header>
 
-<main id="main">
+<main id="main" class="frame sheet">
 
   <div class="page-head">
-    <div class="wrap">
-      <p class="breadcrumb"><a href="./">Home</a> / Architecture</p>
-      <p class="eyebrow">Architecture &middot; verified at 85f0847</p>
-      <h1>Boot chain, disk layout and services.</h1>
-      <p class="lede">A small, explicit boot path: Limine hands off to a kernel and a minimal BusyBox initramfs; the initramfs mounts a read-only SquashFS root, layers tmpfs where needed, mounts Btrfs subvolumes for persistent state, and hands PID&nbsp;1 to runit. Nothing about the running root is mutable.</p>
-    </div>
+    <p class="crumb"><a href="./">Home</a> / Architecture</p>
+    <h1 class="page-title">How the disk becomes a desktop</h1>
+    <p class="page-lede">Limine hands off to a kernel and a 2.45 MB BusyBox initramfs. That initramfs loads the module closure, mounts a read-only SquashFS root, layers tmpfs where a read-only root needs scratch space, attaches Btrfs subvolumes for persistent state and passes PID 1 to runit. Nothing in the running root is writable.</p>
   </div>
 
-  <div class="wrap doc-grid">
-    <div>
+  <div class="doc-layout">
+    <div class="doc-main">
 
-      <section class="section" style="padding-top:34px">
-        <div class="section-head">
-          <h2>Boot chain</h2>
-          <span class="section-index">01 / sequence</span>
-        </div>
+      <section>
+        <h2>Boot chain</h2>
         <ol class="steps">
           <li class="step">
-            <h3>Limine 12.12.0 &mdash; BIOS or UEFI</h3>
-            <p>Pinned source, built from source, installed on a GPT disk: a 1 MiB BIOS boot partition for <code>limine-bios</code> and a 96 MiB FAT32 ESP with <code>BOOTX64.EFI</code>, <code>limine.conf</code> and the executable Limine search path. Both firmware paths are exercised in QEMU.</p>
+            <div>
+              <div class="step-title">Limine 12.12.0 on BIOS or UEFI</div>
+              <p class="step-copy">Pinned source built in CI. The GPT disk carries a 1 MiB BIOS boot partition for <code>limine-bios</code> and a 96 MiB FAT32 ESP with <code>BOOTX64.EFI</code>, <code>limine.conf</code> and the kernel. Both firmware paths run in QEMU on every change.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Kernel and minimal initramfs from the ESP</h3>
-            <p>Debian's LTS kernel <code>6.12.117+deb13-amd64</code> boots with a 2.45 MB initramfs: BusyBox, <code>/init</code>, and only the module closure the boot path needs.</p>
+            <div>
+              <div class="step-title">Kernel and initramfs from the ESP</div>
+              <p class="step-copy">Debian's LTS kernel <code>6.12.117+deb13-amd64</code> boots with a minimal initramfs: BusyBox, <code>/init</code> and only the modules the boot path uses.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Module closure, including soft dependencies</h3>
-            <p><code>crc32c_generic</code>, <code>crc32c-intel</code>, <code>squashfs</code>, <code>libcrc32c</code>, <code>erofs</code>, <code>xor</code>, <code>raid6_pq</code>, <code>btrfs</code> and <code>virtio_blk</code>. <code>libcrc32c</code> needs a crc32c crypto algorithm registered first (MODULE_SOFTDEP, not a symbol dependency); <code>virtio_pci</code> is built into Debian's kernel.</p>
+            <div>
+              <div class="step-title">A module closure with one soft dependency</div>
+              <p class="step-copy">The initramfs carries <code>crc32c_generic</code>, <code>crc32c-intel</code>, <code>squashfs</code>, <code>libcrc32c</code>, <code>erofs</code>, <code>xor</code>, <code>raid6_pq</code>, <code>btrfs</code> and <code>virtio_blk</code>. <code>libcrc32c</code> fails to initialise unless a crc32c crypto algorithm is registered first; that is a module soft dependency, not a symbol dependency, and it broke the earliest boots. <code>virtio_pci</code> is built into Debian's kernel.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Read-only SquashFS root</h3>
-            <p><code>/dev/vda3</code> is mounted <code>ro</code> at <code>/newroot</code>. The image is compressed with zstd-15 and is never written at runtime; the guest verifies <code>root_ro=1</code> from <code>/proc/mounts</code>.</p>
+            <div>
+              <div class="step-title">Read-only SquashFS root</div>
+              <p class="step-copy"><code>/dev/vda3</code> mounts <code>ro</code> at <code>/newroot</code>. The image is zstd-15 at 403,513,344 bytes inside a 412 MiB partition. The guest parses <code>/proc/mounts</code> and confirms <code>root_ro=1</code> on every boot.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>tmpfs runtime layers and the service tree</h3>
-            <p><code>/tmp</code>, <code>/run</code>, <code>/var/log</code>, <code>/var/tmp</code>, <code>/var/lib/dbus</code> and <code>/dev/shm</code> are tmpfs. Because <code>runsv</code> writes <code>&lt;service&gt;/supervise</code> next to each service, <code>/etc/service</code> is copied to <code>/run/service</code> before the root is sealed; <code>/run/user/1000</code> is created for the stainless user.</p>
+            <div>
+              <div class="step-title">tmpfs scratch space and a writable service tree</div>
+              <p class="step-copy"><code>/tmp</code>, <code>/run</code>, <code>/var/log</code>, <code>/var/tmp</code>, <code>/var/lib/dbus</code> and <code>/dev/shm</code> are tmpfs. <code>runsv</code> creates a <code>supervise</code> directory beside each service, so <code>/etc/service</code> is copied to <code>/run/service</code> before the root is sealed. <code>/run/user/1000</code> is created for the stainless account.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Btrfs data subvolumes</h3>
-            <p>A 512 MiB Btrfs partition supplies <code>@config</code> at <code>/stainless/config</code>, <code>@appdata</code> at <code>/stainless/appdata</code> (root:stainless, 0775) and <code>@home</code> at <code>/home</code> (stainless, 0755). These are the only persistent writable locations.</p>
+            <div>
+              <div class="step-title">Btrfs data subvolumes</div>
+              <p class="step-copy">A 512 MiB Btrfs partition provides <code>@config</code> at <code>/stainless/config</code>, <code>@appdata</code> at <code>/stainless/appdata</code> with root:stainless ownership and 0775 mode, and <code>@home</code> at <code>/home</code> owned by stainless. Those mounts are the only persistent writable locations.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>switch_root into runit</h3>
-            <p><code>/sbin/stainless-init</code> executes <code>runsvdir /run/service</code>. There is no systemd in the boot path.</p>
+            <div>
+              <div class="step-title">switch_root into runit</div>
+              <p class="step-copy"><code>/sbin/stainless-init</code> runs <code>runsvdir /run/service</code>. systemd is installed in the package closure but is not part of this path.</p>
+            </div>
           </li>
           <li class="step">
-            <h3>Session services</h3>
-            <p>runit starts <code>xorg</code>, <code>net</code>, <code>session</code>, <code>readiness</code> and <code>selftest</code>. The session drops to the <code>stainless</code> user (uid 1000) and starts a dbus session bus, PipeWire, WirePlumber, xsetroot and dwm.</p>
+            <div>
+              <div class="step-title">Session services</div>
+              <p class="step-copy">runit starts <code>xorg</code>, <code>net</code>, <code>session</code>, <code>readiness</code> and <code>selftest</code>. The session drops to uid 1000, starts a dbus session bus, PipeWire, WirePlumber, xsetroot and dwm.</p>
+            </div>
           </li>
         </ol>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Disk layout</h2>
-          <span class="section-index">02 / storage</span>
-        </div>
-        <p>The GPT image is 1,023 MiB virtual, below 1 GiB; the compressed root is 403.5 MB and the builder asserts it fits with at least 24 MiB headroom reserved for Phase 2 (&le;8 MiB) and Phase 3 (&le;16 MiB).</p>
+      <section>
+        <h2>Disk layout</h2>
+        <p>The GPT image measures 1,023 MiB virtual, below 1 GiB. The compressed root is 403.5 MB and the builder asserts at least 24 MiB of headroom on the 412 MiB partition, reserved for Phase 2 (up to 8 MiB) and Phase 3 (up to 16 MiB).</p>
         <div class="table-wrap">
           <table>
-            <caption>GPT partition map (verified at 85f0847)</caption>
+            <caption>Partition map at verified revision 85f0847</caption>
             <thead>
-              <tr><th>#</th><th>Partition</th><th>Size</th><th>Filesystem</th><th>Contents</th></tr>
+              <tr><th scope="col">#</th><th scope="col">Partition</th><th scope="col">Size</th><th scope="col">Filesystem</th><th scope="col">Contents</th></tr>
             </thead>
             <tbody>
-              <tr><td class="num">1</td><td>BIOS boot</td><td class="num">1 MiB</td><td>raw (<code>ef02</code>)</td><td>Limine BIOS stage</td></tr>
-              <tr><td class="num">2</td><td>ESP</td><td class="num">96 MiB</td><td>FAT32</td><td><code>EFI/BOOT/BOOTX64.EFI</code>, <code>limine.conf</code>, <code>limine-bios.sys</code>, kernel, initramfs</td></tr>
+              <tr><td class="num">1</td><td>BIOS boot</td><td class="num">1 MiB</td><td>raw, type ef02</td><td>Limine BIOS stage</td></tr>
+              <tr><td class="num">2</td><td>ESP</td><td class="num">96 MiB</td><td>FAT32</td><td><code>BOOTX64.EFI</code>, <code>limine.conf</code>, <code>limine-bios.sys</code>, kernel, initramfs</td></tr>
               <tr><td class="num">3</td><td>Root</td><td class="num">412 MiB</td><td>SquashFS zstd-15, read-only</td><td>Debian trixie rootfs, desktop binaries, runit services, kernel modules, generation manifest</td></tr>
-              <tr><td class="num">4</td><td>Data</td><td class="num">512 MiB</td><td>Btrfs</td><td>subvolumes <code>@config</code>, <code>@appdata</code>, <code>@home</code> (Phase 2 adds <code>@snapshots</code>, in review)</td></tr>
+              <tr><td class="num">4</td><td>Data</td><td class="num">512 MiB</td><td>Btrfs</td><td><code>@config</code>, <code>@appdata</code>, <code>@home</code>; Phase 2 adds <code>@snapshots</code> in review</td></tr>
             </tbody>
           </table>
         </div>
-        <p>The generation manifest lives inside the read-only root at <code>/etc/stainless/manifest.json</code> (schema 2), alongside <code>/etc/stainless/generation</code>. It records the generation id, kernel, package versions, root codec and subvolume map.</p>
+        <p>Inside the read-only root, <code>/etc/stainless/manifest.json</code> (schema 2) and <code>/etc/stainless/generation</code> record the generation id, kernel, package versions, root codec and subvolume map.</p>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Runtime services</h2>
-          <span class="section-index">03 / runit</span>
-        </div>
+      <section>
+        <h2>Runtime services</h2>
         <div class="table-wrap">
           <table>
-            <caption>Services supervised by runit (from /run/service)</caption>
+            <caption>Services supervised by runit from /run/service</caption>
             <thead>
-              <tr><th>Service</th><th>Runs as</th><th>Purpose</th></tr>
+              <tr><th scope="col">Service</th><th scope="col">Runs as</th><th scope="col">What it does</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>xorg</code></td><td>root</td><td>Xorg <code>:0</code>, dummy driver, 1024&times;768, 4 MiB VideoRam, GLX/DRI modules disabled, <code>-nolisten tcp</code></td></tr>
-              <tr><td><code>net</code></td><td>root</td><td>loads <code>virtio_net</code>, brings up <code>eth0</code>, runs BusyBox <code>udhcpc</code> with a small hook script</td></tr>
-              <tr><td><code>session</code></td><td>stainless (chpst)</td><td>dbus session bus, PipeWire, WirePlumber, xsetroot, dwm; waits for the X socket</td></tr>
-              <tr><td><code>readiness</code></td><td>root</td><td>waits for X/WM/audio/network, prints <code>STAINLESS_STORAGE</code>, <code>STAINLESS_SESSION_READY</code>, <code>STAINLESS_MEM</code>, <code>STAINLESS_BOOTTIME</code> and per-process RSS</td></tr>
-              <tr><td><code>selftest</code></td><td>root</td><td>runs the 12 in-guest functional tests and prints <code>STAINLESS_TEST</code> lines and <code>STAINLESS_TESTS_DONE</code></td></tr>
+              <tr><td><code>xorg</code></td><td>root</td><td>Xorg on <code>:0</code>, dummy driver, 1024×768, 4 MiB VideoRam, GLX/DRI disabled, no TCP listener</td></tr>
+              <tr><td><code>net</code></td><td>root</td><td>Loads <code>virtio_net</code>, brings up <code>eth0</code> and runs BusyBox <code>udhcpc</code> with a small hook script</td></tr>
+              <tr><td><code>session</code></td><td>stainless</td><td>Waits for the X socket, then starts dbus, PipeWire, WirePlumber, xsetroot and dwm</td></tr>
+              <tr><td><code>readiness</code></td><td>root</td><td>Waits for X, window manager, audio and network, then prints <code>STAINLESS_STORAGE</code>, <code>STAINLESS_SESSION_READY</code>, <code>STAINLESS_MEM</code>, <code>STAINLESS_BOOTTIME</code> and per-process RSS</td></tr>
+              <tr><td><code>selftest</code></td><td>root</td><td>Runs 12 functional checks and prints <code>STAINLESS_TEST</code> lines plus <code>STAINLESS_TESTS_DONE</code></td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Desktop stack</h2>
-          <span class="section-index">04 / session</span>
-        </div>
-        <div class="card-grid">
-          <article class="card">
-            <h3>Stainless dwm fork</h3>
-            <p>Upstream dwm 6.8 (sha256 pinned) with a Stainless <code>config.h</code>: floating layout by default, optional tiling (<code>Mod+t</code>), monocle (<code>Mod+m</code>), steel/ocean palette. 59,840 B stripped.</p>
-          </article>
-          <article class="card">
-            <h3>Pelican terminal</h3>
-            <p>Original X11 + Xft + PTY terminal in C: fish over a PTY, UTF-8, bounded 2000-line scrollback, ANSI subset, selection and clipboard; escape sequences treated as untrusted input. 27,008 B stripped.</p>
-          </article>
-          <article class="card">
-            <h3>Narwhal explorer</h3>
-            <p>Original X11 + Xft file explorer in C: path bar, sorted directory list, keyboard and mouse navigation. 18,592 B stripped.</p>
-          </article>
-          <article class="card">
-            <h3>Xorg trade-off</h3>
-            <p>GLX/DRI are disabled and VideoRam reduced to 4 MiB, cutting Xorg RSS from 63,868 kB to 14,884 kB on 26c52a7 (&minus;76.7 %). Firefox still maps a window; WebGL/video and gaming remain untested.</p>
-          </article>
-          <article class="card">
-            <h3>Audio and network</h3>
-            <p>PipeWire and WirePlumber run under the stainless session bus (idle RSS 19,920 kB on 85f0847; on-demand start proposed). Networking is cold DHCP over QEMU user networking via BusyBox <code>udhcpc</code>.</p>
-          </article>
-          <article class="card">
-            <h3>Browser</h3>
-            <p>Firefox ESR 153.5.1esr-1~deb13u1 launches under dwm and maps a window (49 s under TCG on the verified run). LibreWolf has not been evaluated.</p>
-          </article>
+      <section>
+        <h2>Desktop stack</h2>
+        <div class="table-wrap">
+          <table>
+            <caption>Components in the verified session</caption>
+            <thead>
+              <tr><th scope="col">Component</th><th scope="col">Details</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Window manager</td><td>Stainless dwm fork, upstream dwm 6.8 with a local <code>config.h</code>: floating by default, tiling on <code>Mod+t</code>, monocle on <code>Mod+m</code>. Binary is 59,840 bytes stripped.</td></tr>
+              <tr><td>Pelican terminal</td><td>X11, Xft and PTY in C: fish over a PTY, UTF-8, bounded 2000-line scrollback, ANSI subset, selection and clipboard. Escape sequences are treated as untrusted input. 27,008 bytes stripped.</td></tr>
+              <tr><td>Narwhal explorer</td><td>X11 and Xft file explorer in C: path bar, sorted list, keyboard and mouse navigation. 18,592 bytes stripped.</td></tr>
+              <tr><td>X server</td><td>Xorg dummy configuration with GLX and DRI disabled and 4 MiB VideoRam. Xorg RSS fell from 63,868 kB to 14,884 kB on 26c52a7, a 76.7 % drop. The 85f0847 run measured 16,100 kB.</td></tr>
+              <tr><td>Audio</td><td>PipeWire 1.4.2 with WirePlumber 0.5.8 under the stainless session bus. Idle RSS measured 19,920 kB on 85f0847; on-demand start is recorded as an open candidate.</td></tr>
+              <tr><td>Network</td><td>Cold DHCP over QEMU user networking through BusyBox <code>udhcpc</code>. Reconnect after sleep and Wi-Fi switching are untested; Wi-Fi is blocked without hardware.</td></tr>
+              <tr><td>Browser</td><td>Firefox ESR 153.5.1esr-1~deb13u1 launches under dwm and maps a window in 49 s TCG. WebGL and video playback under disabled GLX are untested.</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-head">
-          <h2>Phase 2 additions (in review)</h2>
-          <span class="section-index">05 / not yet verified</span>
+      <section>
+        <h2>Phase 2 additions in review</h2>
+        <div class="note">
+          <p>Commit <code>c34061f</code> adds a persistent <code>@snapshots</code> subvolume, the <code>stainless-txn</code> CLI for paired @config/@appdata snapshots, manifests and restore with @home left untouched, plus boot-health tracking, safe mode after two failed boots and opt-in automatic rollback. Tests T-P2-01 to 06 are still untested in the requirements ledger; the verified baseline is 85f0847.</p>
         </div>
-        <div class="notice warn">
-          <p>Commit <code>c34061f</code> adds a persistent <code>@snapshots</code> Btrfs subvolume, the <code>stainless-txn</code> CLI for paired <code>@config</code>/<code>@appdata</code> snapshots, manifests and restore (with <code>@home</code> preserved), boot-health tracking, safe mode after two failed boots, and opt-in automatic rollback. The Phase 2 test IDs (T-P2-01&hellip;06) are still recorded as UNTESTED in the requirements ledger; the verified baseline remains <code>85f0847</code>.</p>
-        </div>
-        <p>Full source-level notes: <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/architecture.md">docs/architecture.md &nearr;</a> and <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">docs/decisions.md &nearr;</a>.</p>
+        <p>Source-level notes live in <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/architecture.md">docs/architecture.md ↗</a> and the rationale is in <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">docs/decisions.md ↗</a>.</p>
       </section>
 
     </div>
 
-    <aside aria-label="Page contents">
-      <div class="aside-box">
-        <h2>On this page</h2>
+    <aside class="rail" aria-label="Page details">
+      <div class="rail-section">
+        <p class="rail-title">On this page</p>
         <ul>
-          <li><a href="#main">Top</a></li>
           <li><a href="architecture.html">Boot chain</a></li>
           <li><a href="verification.html">Verification</a></li>
-          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html">Build and verify</a></li>
         </ul>
       </div>
-      <div class="aside-box">
-        <h2>Key numbers</h2>
-        <p>root image <strong>403.5 MB</strong><br>root partition <strong>412 MiB</strong><br>initramfs <strong>2.45 MB</strong><br>virtual disk <strong>1,023 MiB</strong><br>headroom budget <strong>24 MiB</strong></p>
+      <div class="rail-section">
+        <p class="rail-title">Key figures</p>
+        <p>root image <strong>403.5 MB</strong><br>root partition <strong>412 MiB</strong><br>initramfs <strong>2.45 MB</strong><br>virtual disk <strong>1,023 MiB</strong><br>headroom reserve <strong>24 MiB</strong></p>
       </div>
-      <div class="aside-box">
-        <h2>Pins</h2>
-        <p>Debian snapshot <code>20261214T204653Z</code>, Limine <code>v12.12.0</code>, dwm <code>6.8</code> &mdash; hashes in <code>build/lock.yml</code>.</p>
+      <div class="rail-section">
+        <p class="rail-title">Pins</p>
+        <p>Debian snapshot <code>20261214T204653Z</code>, Limine <code>v12.12.0</code>, dwm <code>6.8</code>. Hashes sit in <code>build/lock.yml</code>.</p>
       </div>
     </aside>
   </div>
 
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-grid">
+<footer class="site-footer">
+  <div class="frame footer-grid">
     <div>
-      <p class="footer-brand">Stainless Linux</p>
-      <p>An independently assembled x86-64 Linux desktop &mdash; pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only SquashFS root and Btrfs data.</p>
-      <p class="fine">Verified baseline <code>85f0847</code> &middot; CI run 51691832682 &middot; static site: no JavaScript, no trackers, system fonts only.</p>
+      <p class="footer-brand"><img src="assets/mark.svg" alt="" width="24" height="24"> Stainless Linux</p>
+      <p class="footer-desc">An independently assembled x86-64 Linux desktop: pinned Debian packages, Limine on BIOS and UEFI, runit, a read-only SquashFS root and Btrfs data.</p>
+      <p class="footer-fine">Verified 85f0847 · CI run 51691832682 · no JavaScript, no trackers</p>
     </div>
     <div class="footer-cols">
-      <div>
-        <h2 class="foot-h">Project</h2>
+      <div class="footer-col">
+        <h2>Project</h2>
         <ul>
           <li><a href="./">Overview</a></li>
           <li><a href="architecture.html">Architecture</a></li>
@@ -222,28 +206,28 @@
           <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </div>
-      <div>
-        <h2 class="foot-h">Build</h2>
+      <div class="footer-col">
+        <h2>Build</h2>
         <ul>
-          <li><a href="build.html">Build &amp; verify</a></li>
+          <li><a href="build.html">Build and verify</a></li>
           <li><a href="build.html#pins">Pinned inputs</a></li>
           <li><a href="build.html#ci">CI workflow</a></li>
-          <li><a href="docs.html">Documentation</a></li>
+          <li><a href="docs.html">Docs index</a></li>
         </ul>
       </div>
-      <div>
-        <h2 class="foot-h">Source</h2>
+      <div class="footer-col">
+        <h2>Source</h2>
         <ul>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Progress ledger &nearr;</a></li>
-          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log &nearr;</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/requirements.md">Requirements ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/progress.md">Evidence ledger ↗</a></li>
+          <li><a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">Decision log ↗</a></li>
         </ul>
       </div>
     </div>
   </div>
-  <div class="wrap footer-legal">
-    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. &copy; 2026 CDRchickenpasty.</p>
+  <div class="frame footer-legal">
+    <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 CDRchickenpasty</p>
   </div>
 </footer>
 
