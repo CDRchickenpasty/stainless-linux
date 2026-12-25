@@ -35,21 +35,21 @@
 
 :root {
   color-scheme: light;
-  --ground: #eeede3;
+  --ground: #cfd8de;
   --box: #ffffff;
-  --box-border: #d8d6c8;
-  --ink: #222220;
-  --ink-2: #3d3d37;
-  --muted: #6e6d60;
+  --box-border: #aebcc6;
+  --ink: #0c1c24;
+  --ink-2: #2b404b;
+  --muted: #4d606b;
   --link: #17697a;
   --link-hover: #0b3c49;
-  --rule: #d8d6c8;
-  --rule-soft: #e8e6db;
-  --rule-strong: #b9b7a6;
-  --note-bg: #d9e7ee;
-  --note-border: #b4cddb;
-  --code-bg: #fbfaee;
-  --code-border: #d9d7c4;
+  --rule: #b6c4ce;
+  --rule-soft: #d4dee5;
+  --rule-strong: #8fa1ad;
+  --note-bg: #d5e6ec;
+  --note-border: #a5c4d0;
+  --code-bg: #eef3f6;
+  --code-border: #c3d2db;
   --sans: Verdana, "IBM Plex Sans", Geneva, Tahoma, Arial, Helvetica, sans-serif;
   --serif: Georgia, "Times New Roman", Times, serif;
   --mono: "IBM Plex Mono", "Courier New", Courier, monospace;
@@ -179,7 +179,7 @@ h4 {
   position: absolute;
   left: -9999px;
   top: 0;
-  background: #222220;
+  background: #0c1c24;
   color: #fff;
   padding: 4px 10px;
   font-family: var(--mono);
@@ -440,7 +440,7 @@ h4 {
   padding: 4px 12px;
   border: 1px solid var(--link);
   border-radius: var(--radius);
-  background: #f2f8f9;
+  background: #eaf2f5;
   color: var(--link);
   font-family: var(--sans);
   font-size: 12px;
@@ -572,13 +572,13 @@ h4 {
 .seg-boot {
   width: 0.1%;
   min-width: 3px;
-  background: #e7e6d8;
+  background: #cfdae1;
   border-right: 1px solid var(--rule-strong);
 }
 
 .seg-esp {
   width: 9.4%;
-  background: #cbcfc2;
+  background: #a7bac6;
   border-right: 1px solid var(--rule-strong);
 }
 
@@ -591,7 +591,7 @@ h4 {
 
 .seg-data {
   width: 50%;
-  background: #3a3d38;
+  background: #0b3c49;
   color: #fff !important;
 }
 
@@ -614,10 +614,10 @@ h4 {
   vertical-align: -1px;
 }
 
-.sw-boot { background: #e7e6d8; }
-.sw-esp { background: #cbcfc2; }
+.sw-boot { background: #cfdae1; }
+.sw-esp { background: #a7bac6; }
 .sw-root { background: var(--link); }
-.sw-data { background: #3a3d38; }
+.sw-data { background: #0b3c49; }
 
 .marker {
   padding: 8px 10px;
@@ -654,7 +654,7 @@ h4 {
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
   background: var(--code-bg);
-  color: #2c2c27;
+  color: #17323e;
   white-space: nowrap;
 }
 
@@ -674,7 +674,7 @@ h4 {
 .stamp.accent {
   color: var(--link);
   border-color: var(--link);
-  background: #f2f8f9;
+  background: #e7f1f4;
 }
 
 /* ---------- Ledger rows ---------- */
@@ -821,7 +821,7 @@ td {
 }
 
 thead th {
-  background: #e8e7da;
+  background: #dde7ed;
   font-family: var(--sans);
   font-weight: 700;
   font-size: 11.5px;
@@ -830,7 +830,7 @@ thead th {
 }
 
 tbody tr:nth-child(even) {
-  background: #faf9f1;
+  background: #f2f6f8;
 }
 
 td.num,
@@ -851,7 +851,7 @@ td code {
 
 .bar-track {
   height: 6px;
-  background: #e4e2d4;
+  background: #dde6eb;
   border: 1px solid var(--rule);
   margin-top: 3px;
   max-width: 150px;
