@@ -139,7 +139,7 @@ def build_rootfs
     pout, pst = capture(*root_cmd("chroot", ROOTFS, "dpkg", "-i", "/tmp/probe.deb"))
     FileUtils.mkdir_p(File.join(OUT, "reports"))
     File.write(File.join(OUT, "reports", "phase1-systemd-postinst-chroot.log"),
-               "dpkg -i /tmp/probe.deb exit=#{pst&.exitstatus}\n#{pout}\n")
+               "dpkg -i /tmp/probe.deb exit=#{pst}\n#{pout}\n")
     run!(NAME, root_cmd("rm", "-f", File.join(ROOTFS, "tmp", "probe.deb")))
 
     # Record every installed package that ships systemd units and the reverse
