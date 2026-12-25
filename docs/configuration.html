@@ -119,7 +119,7 @@ stainless-txn restore tx-0001</code></pre>
     <ul>
       <li><code>automatic_rollback true</code> is read by the initramfs during recovery after two failed boots.</li>
       <li>The <code>updates</code> key records the intended default, but the running store currently reads its switch from <code>/stainless/appdata/store/settings</code>; set it with <code>stainless-store updates mode manual|automatic</code>.</li>
-      <li>The <code>desktop</code> keys describe the intended desktop behaviour. Applying settings from the recipe (and exporting the current state back to it) is not wired into a CLI yet.</li>
+      <li>The <code>desktop</code> keys describe the intended desktop behaviour. Applying settings from the recipe (and exporting the current state back to it) is not wired into a CLI yet; a Settings desktop app is required by design rule D-018 and is planned.</li>
       <li><code>snapshots</code> declares the policy; the current transaction tool always takes snapshot pairs when asked.</li>
     </ul>
 

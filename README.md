@@ -162,6 +162,9 @@ these rules (also recorded in [docs/decisions.md](docs/decisions.md)):
   store and CLI call the same transaction and configuration engine.
 - **Boxes without lock-in.** Applications become self-contained offline Boxes that can be put
   away and restored while core recovery stays independent of them.
+- **Everything from an app, not just the terminal.** Boxes, snapshots and recovery, settings and
+  updates must all be operable from desktop apps; the CLI stays for scripting, headless use and
+  recovery. A feature is not complete while it is CLI-only (D-018).
 
 ## Architecture: how the disk becomes a desktop
 
@@ -263,7 +266,8 @@ runit services in `/run/service`:
 ## Transactions, boot health and recovery
 
 Phase 2 makes changes to configuration and app data transactional. The CLI is
-`core/transactions/stainless-txn` (installed as `/usr/local/bin/stainless-txn`):
+`core/transactions/stainless-txn` (installed as `/usr/local/bin/stainless-txn`). A Snapshots and
+Recovery desktop app is required by D-018 and is not built yet; the CLI is the current interface:
 
 | Command | What it does |
 |---|---|
@@ -299,7 +303,8 @@ itself (T-P2-06, 7/7 checks in `out/reports/tests/phase2-recovery.json`).
 Boxes is the signature application model (decision D-017). Each application is installed into
 its own separate root, never into the system root. The implementation lives in
 `core/boxes/stainless-store` (installed as `/usr/local/bin/stainless-store`) and adapters in
-`core/adapters/` (installed to `/usr/local/lib/stainless/adapters`).
+`core/adapters/` (installed to `/usr/local/lib/stainless/adapters`). A graphical Boxes desktop
+app is required by D-018 and is not built yet; the CLI below is the current interface.
 
 Store layout under `/stainless/appdata/store` (override with `STAINLESS_STORE_ROOT` for tests):
 
@@ -687,8 +692,10 @@ points here for full technical detail.
 
 Phases 0, 1 and 2 are verified. The immediate next work is:
 
-1. Verify the Boxes store in CI (record T-B-01 to T-B-08).
-2. Wire recipe config `apply`, `export` and `reimport` into the transaction/journal path so
+1. Build the desktop apps required by D-018: Boxes, Snapshots and Recovery, Settings, and
+   application launcher/menu integration, all driven by the same engines as the CLI.
+2. Verify the Boxes store in CI (record T-B-01 to T-B-08).
+3. Wire recipe config `apply`, `export` and `reimport` into the transaction/journal path so
    desktop and config edits persist.
 3. Phase 3: graphical installer, recovery and install modes inside the reserved headroom.
 4. Phase 4: driver manager, hardware support, portability, RAM boot, network candidate benchmark.

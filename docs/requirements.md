@@ -5,6 +5,12 @@ Status vocabulary: **PASS / FAIL / SKIP / BLOCKED / UNTESTED**. Nothing in this 
 a CI or local run has produced the named evidence report under `out/reports/`. "implemented" means
 code exists but is **UNTESTED** — it is never a claim of working end-to-end functionality.
 
+**Graphical parity (D-018):** every user-facing capability — Boxes, snapshots and recovery,
+settings, updates and launching boxed apps — must be operable from a desktop app as well as the
+CLI. CLI-only behaviour is incomplete until its app exists; the CLI stays for scripting, headless
+and recovery use. The required apps are planned and not implemented yet, so no PASS row claims
+them.
+
 Phase 0 executed in CI run 51534186576 (commit `cab095f`, 2026-12-24), job `phase0-boot` PASS;
 evidence artifact `phase0-evidence-cab095fef05535aea93f2768963b2e8ec61ba87f-1` (artifact ID
 17747042129, 171,785,807 bytes, zip sha256 `7a55fd2905468fc61c2447db599f51f816589039378508975a82ecadacf5a110`)

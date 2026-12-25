@@ -156,7 +156,7 @@ sv status /run/service/session</code></pre>
     <h3>Updates do nothing</h3>
     <p>Updates are manual by default. <code>stainless-store updates auto</code> applies bundles from <code>incoming/</code> only when <code>stainless-store updates status</code> shows <code>updates=automatic</code>; toggle it with <code>stainless-store updates mode automatic</code>. Use <code>stainless-store update BOX ARTIFACT</code> for a manual replacement.</p>
     <h3>An installed app does not show up in a menu</h3>
-    <p>There is no menu integration or launcher yet. Boxes keep each app in its own root under <code>/stainless/appdata/store/boxes/&lt;name&gt;/root</code>; run its binary from there in Pelican.</p>
+    <p>There is no menu integration or launcher yet (a desktop launcher is required by design rule D-018 and is planned). Boxes keep each app in its own root under <code>/stainless/appdata/store/boxes/&lt;name&gt;/root</code>; run its binary from there in Pelican.</p>
 
     <h2>Performance</h2>
     <ul>

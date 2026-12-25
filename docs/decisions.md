@@ -277,3 +277,26 @@ measured.
   (refs 1), exercises AppImage/Flatpak adapters and checks the manual default plus independent
   auto-update switch (T-B-01..08). Rootfs additions are small shell files with no new packages;
   the root-image headroom assertion (T-P1-09) remains required in CI.
+
+
+
+## D-018 · Graphical parity: everything must also be doable from an app
+- Every user-facing capability must be operable from a graphical app inside the Stainless
+  desktop session as well as from the command line. The CLI remains for scripting, headless use
+  and recovery; it is not the only interface.
+- Required desktop apps (planned, not implemented yet):
+  - **Boxes app** — list installed boxes, show status/dependencies, install local artifacts,
+    pack, verify, put away, restore, remove, update, switch the manual/automatic update mode.
+  - **Snapshots and Recovery app** — list transactions, begin/commit/abort, restore a snapshot,
+    show boot health and safe mode, clear safe mode, view the rollback setting.
+  - **Settings app** — edit, apply/export/reimport the recipe, desktop layout/tiling/effects,
+    update mode and rollback switch.
+  - **Application launcher/menu integration** — start, put away and restore boxed applications
+    from the desktop without typing paths.
+- GUI apps must call the same `stainless-store` / `stainless-txn` / recipe engine rather than
+  duplicating logic, stay small and original (C and X11/Xft like the existing tools), and add no
+  packages unless recorded as a decision.
+- A feature is not complete while it is CLI-only. Acceptance criteria for Boxes, transactions,
+  recovery and settings include a desktop-app path; GUI test IDs are assigned when the apps land.
+- Status: planned (Phase 2/3 follow-up). The current CLI-only interfaces are understood to be
+  incomplete until these apps exist.
