@@ -28,6 +28,12 @@ This README is the long-form handbook for the repository. The project site at
 <https://samritzenthaler.github.io/stainless-linux/> is a short summary; everything below goes
 deeper into how the system works, how to build it, how it is tested, and where the evidence lives.
 
+**Download:** the first public download is the Stainless Linux 0.1 Phase 0 hybrid boot ISO in the
+[GitHub releases](https://github.com/samritzenthaler/stainless-linux/releases) — it boots Limine
+on BIOS/UEFI to the runit console and includes a SHA-256 sidecar. The desktop image is still built
+from source (see [Build from source](#build-from-source)); the site also has a
+[Download page](https://samritzenthaler.github.io/stainless-linux/download.html).
+
 > **Verified baseline:** version `3.0` (2026-12-25), CI jobs `unit` 159968453370,
 > `phase0-boot` 159968571984, `phase1-storage` 159968571883 and `phase1-desktop` 159968571917,
 > all green. Phase 0, Phase 1, Phase 2 and the Boxes store are verified: 37 PASS, 1 BLOCKED,
