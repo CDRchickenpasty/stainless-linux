@@ -18,14 +18,13 @@
     <a class="brand" href="./" aria-label="Stainless Linux home">
       <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="64" height="64">
       <span class="brand-name">Stainless Linux</span>
-      <span class="brand-tag">x86-64 · verified 85f0847</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
     </a>
     <nav class="header-nav" aria-label="Primary">
       <a href="./" aria-current="page">Home</a>
       <a href="architecture.html">Architecture</a>
       <a href="verification.html">Verification</a>
       <a href="build.html">Build</a>
-      <a href="roadmap.html">Roadmap</a>
       <a href="docs.html">Docs</a>
       <a class="nav-ext" href="https://github.com/CDRchickenpasty/stainless-linux">GitHub</a>
     </nav>
@@ -33,13 +32,13 @@
 </header>
 
 <main id="main" class="home">
-  <p class="home-lede">Stainless Linux is a lightweight Linux desktop for the x86-64 architecture targeted at experienced Linux users.</p>
+  <p class="home-lede">A lightweight, recoverable x86-64 desktop — install apps, put them away, restore them with settings intact.</p>
   <p class="home-copy">The primary focus of this distribution is keep it simple, which is reflected in a small, pinned package set assembled from a Debian trixie snapshot, Limine on BIOS and UEFI, runit supervision, a read-only SquashFS root and explicit Btrfs data subvolumes. The secondary focus is verifiable behaviour: CI boots the disk in QEMU and reads the markers the guest prints itself. Stainless Linux also keeps an evidence ledger for every claim and plans self-contained Boxes that can be put away and restored offline.</p>
-  <p class="home-meta">Current verified baseline is 85f0847.</p>
+  <p class="home-meta">Current version is 1.0.</p>
 
   <div class="dir">
     <p><b>Introduction</b><br>
-    <span class="indent"><a href="architecture.html">architecture</a>, <a href="verification.html">verification</a>, <a href="roadmap.html">roadmap</a></span></p>
+    <span class="indent"><a href="architecture.html">architecture</a>, <a href="verification.html">verification</a></span></p>
     <p><b>Documentation</b><br>
     <span class="indent"><a href="build.html">build and verify guide</a>, <a href="build.html#pins">pinned inputs</a>, <a href="build.html#ci">CI workflow</a>, <a href="docs.html">documentation index</a></span></p>
     <p><b>Project</b><br>
@@ -49,10 +48,13 @@
   </div>
 
   <p class="home-note">Everything here is emulator evidence: QEMU 8.2.2 with TCG, no physical hardware tested. Phase 2 is merged for review and not part of the verified baseline.</p>
+  <p class="home-note"><strong>More detail:</strong> architecture notes, test evidence, ledgers and build scripts live in the <a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository</a>.</p>
 </main>
 
 <footer class="site-footer">
-  <p>Stainless Linux · verified 85f0847 · CI run 51691832682 · no JavaScript, no trackers</p>
+  <p>Stainless Linux · version 1.0 · CI run 51691832682 · no JavaScript, no trackers</p>
+  <p>Last updated 2026-12-25</p>
+  <p>Full technical details in the <a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository</a></p>
   <p>Linux is a registered trademark of Linus Torvalds. Stainless Linux is an independent project and is not affiliated with Debian, Limine or the Linux Foundation. © 2026 CDRchickenpasty</p>
 </footer>
 

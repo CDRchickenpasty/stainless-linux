@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#ffffff">
   <title>Architecture · Stainless Linux</title>
-  <meta name="description" content="Stainless Linux boot chain, disk layout, module closure, runit services and desktop stack at the verified 85f0847 baseline.">
+  <meta name="description" content="Stainless Linux boot chain, disk layout, module closure, runit services and desktop stack at version 1.0.">
   <link rel="icon" href="assets/mark.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css?v=3">
 </head>
@@ -18,14 +18,13 @@
     <a class="brand" href="./" aria-label="Stainless Linux home">
       <img class="brand-mark" src="assets/mark.svg?v=2" alt="" width="28" height="28">
       <span class="brand-name">Stainless Linux</span>
-      <span class="brand-tag">x86-64 · verified 85f0847</span>
+      <span class="brand-tag">x86-64 · version 1.0</span>
     </a>
     <nav class="header-nav" aria-label="Primary">
       <a href="./">Home</a>
       <a href="architecture.html" aria-current="page">Architecture</a>
       <a href="verification.html">Verification</a>
       <a href="build.html">Build</a>
-      <a href="roadmap.html">Roadmap</a>
       <a href="docs.html">Docs</a>
       <a class="nav-ext" href="https://github.com/CDRchickenpasty/stainless-linux">GitHub</a>
     </nav>
@@ -36,8 +35,7 @@
         <a href="architecture.html">Architecture</a>
         <a href="verification.html">Verification</a>
         <a href="build.html">Build</a>
-        <a href="roadmap.html">Roadmap</a>
-        <a href="docs.html">Docs</a>
+          <a href="docs.html">Docs</a>
         <a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub</a>
       </nav>
     </details>
@@ -114,7 +112,7 @@
         <p>The GPT image measures 1,023 MiB virtual, below 1 GiB. The compressed root is 403.5 MB and the builder asserts at least 24 MiB of headroom on the 412 MiB partition, reserved for Phase 2 (up to 8 MiB) and Phase 3 (up to 16 MiB).</p>
         <div class="table-wrap">
           <table>
-            <caption>Partition map at verified revision 85f0847</caption>
+            <caption>Partition map at version 1.0</caption>
             <thead>
               <tr><th scope="col">#</th><th scope="col">Partition</th><th scope="col">Size</th><th scope="col">Filesystem</th><th scope="col">Contents</th></tr>
             </thead>
@@ -160,8 +158,8 @@
               <tr><td>Window manager</td><td>Stainless dwm fork, upstream dwm 6.8 with a local <code>config.h</code>: floating by default, tiling on <code>Mod+t</code>, monocle on <code>Mod+m</code>. Binary is 59,840 bytes stripped.</td></tr>
               <tr><td>Pelican terminal</td><td>X11, Xft and PTY in C: fish over a PTY, UTF-8, bounded 2000-line scrollback, ANSI subset, selection and clipboard. Escape sequences are treated as untrusted input. 27,008 bytes stripped.</td></tr>
               <tr><td>Narwhal explorer</td><td>X11 and Xft file explorer in C: path bar, sorted list, keyboard and mouse navigation. 18,592 bytes stripped.</td></tr>
-              <tr><td>X server</td><td>Xorg dummy configuration with GLX and DRI disabled and 4 MiB VideoRam. Xorg RSS fell from 63,868 kB to 14,884 kB on 26c52a7, a 76.7 % drop. The 85f0847 run measured 16,100 kB.</td></tr>
-              <tr><td>Audio</td><td>PipeWire 1.4.2 with WirePlumber 0.5.8 under the stainless session bus. Idle RSS measured 19,920 kB on 85f0847; on-demand start is recorded as an open candidate.</td></tr>
+              <tr><td>X server</td><td>Xorg dummy configuration with GLX and DRI disabled and 4 MiB VideoRam. Xorg RSS fell from 63,868 kB to 14,884 kB on version 0.9, a 76.7 % drop. The 1.0 run measured 16,100 kB.</td></tr>
+              <tr><td>Audio</td><td>PipeWire 1.4.2 with WirePlumber 0.5.8 under the stainless session bus. Idle RSS measured 19,920 kB on 1.0; on-demand start is recorded as an open candidate.</td></tr>
               <tr><td>Network</td><td>Cold DHCP over QEMU user networking through BusyBox <code>udhcpc</code>. Reconnect after sleep and Wi-Fi switching are untested; Wi-Fi is blocked without hardware.</td></tr>
               <tr><td>Browser</td><td>Firefox ESR 153.5.1esr-1~deb13u1 launches under dwm and maps a window in 49 s TCG. WebGL and video playback under disabled GLX are untested.</td></tr>
             </tbody>
@@ -172,7 +170,7 @@
       <section>
         <h2>Phase 2 additions in review</h2>
         <div class="note">
-          <p>Commit <code>c34061f</code> adds a persistent <code>@snapshots</code> subvolume, the <code>stainless-txn</code> CLI for paired @config/@appdata snapshots, manifests and restore with @home left untouched, plus boot-health tracking, safe mode after two failed boots and opt-in automatic rollback. Tests T-P2-01 to 06 are still untested in the requirements ledger; the verified baseline is 85f0847.</p>
+          <p>Version 2.0 (in review) adds a persistent <code>@snapshots</code> subvolume, the <code>stainless-txn</code> CLI for paired @config/@appdata snapshots, manifests and restore with @home left untouched, plus boot-health tracking, safe mode after two failed boots and opt-in automatic rollback. Tests T-P2-01 to 06 are still untested in the requirements ledger; the verified baseline is 1.0.</p>
         </div>
         <p>The rationale is in <a href="https://github.com/CDRchickenpasty/stainless-linux/blob/main/docs/decisions.md">docs/decisions.md</a>.</p>
       </section>
@@ -206,7 +204,8 @@
     <div>
       <p class="footer-brand"><img src="assets/mark.svg?v=2" alt="" width="24" height="24"> Stainless Linux</p>
       <p class="footer-desc">An independently assembled x86-64 Linux desktop: pinned Debian packages, Limine on BIOS and UEFI, runit, a read-only SquashFS root and Btrfs data.</p>
-      <p class="footer-fine">Verified 85f0847 · CI run 51691832682 · no JavaScript, no trackers</p>
+      <p class="footer-fine">Version 1.0 · CI run 51691832682 · Last updated 2026-12-25 · no JavaScript, no trackers</p>
+      <p class="footer-fine">Full technical details in the <a href="https://github.com/CDRchickenpasty/stainless-linux">GitHub repository</a></p>
     </div>
     <div class="footer-cols">
       <div class="footer-col">
@@ -215,7 +214,6 @@
           <li><a href="./">Overview</a></li>
           <li><a href="architecture.html">Architecture</a></li>
           <li><a href="verification.html">Verification</a></li>
-          <li><a href="roadmap.html">Roadmap</a></li>
         </ul>
       </div>
       <div class="footer-col">
