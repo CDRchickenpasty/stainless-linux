@@ -70,7 +70,7 @@ html {
 
 body {
   margin: 0;
-  padding: 18px 20px;
+  padding: 20px;
   background: var(--ground);
   color: var(--ink);
   font-family: var(--sans);
@@ -195,8 +195,7 @@ h4 {
 /* ---------- Header: white banner box, centered mark and compact nav ---------- */
 
 .site-header {
-  max-width: var(--frame);
-  margin: 0 auto 10px;
+  margin: 0 0 10px;
   padding: 12px 10px 8px;
   background: var(--box);
   border: 1px solid var(--box-border);
@@ -351,8 +350,7 @@ h4 {
 /* ---------- Sheet: the white document box ---------- */
 
 .sheet {
-  max-width: var(--frame);
-  margin: 0 auto 10px;
+  margin: 0 0 10px;
   padding: 16px 20px 22px;
   background: var(--box);
   border: 1px solid var(--box-border);
@@ -395,10 +393,7 @@ h4 {
 /* ---------- Hero ---------- */
 
 .hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: 28px;
-  align-items: start;
+  display: block;
   padding: 4px 0 18px;
 }
 
@@ -406,7 +401,7 @@ h4 {
   font-size: 25px;
   line-height: 1.2;
   margin-bottom: 10px;
-  max-width: 32ch;
+  max-width: 36ch;
 }
 
 .hero-lede {
@@ -473,6 +468,8 @@ h4 {
 /* ---------- Record box (hero plate) ---------- */
 
 .record {
+  max-width: 640px;
+  margin-top: 14px;
   background: var(--code-bg);
   border: 1px solid var(--box-border);
   border-radius: var(--radius);
@@ -869,8 +866,9 @@ td code {
 /* ---------- Spec rail (aside) ---------- */
 
 .rail {
-  border-left: 1px solid var(--rule);
-  padding-left: 16px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
 }
 
 .rail-section {
@@ -1031,10 +1029,7 @@ td code {
 /* ---------- Doc layout ---------- */
 
 .doc-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 208px;
-  gap: 28px;
-  align-items: start;
+  display: block;
   padding-top: 2px;
 }
 
@@ -1214,8 +1209,7 @@ td code {
 /* ---------- Footer ---------- */
 
 .site-footer {
-  max-width: var(--frame);
-  margin: 0 auto;
+  margin: 0;
   padding: 10px 12px 8px;
   background: var(--box);
   border: 1px solid var(--box-border);
@@ -1308,36 +1302,17 @@ td code {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 960px) {
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-
-  .hero > *,
-  .doc-main,
-  .split > * {
-    min-width: 0;
-  }
-
   .hero-title {
     max-width: none;
-  }
-
-  .doc-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-
-  .rail {
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-    padding-left: 0;
-    padding-top: 14px;
   }
 
   .split {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+
+  .split > * {
+    min-width: 0;
   }
 
   .footer-grid {
@@ -1348,7 +1323,7 @@ td code {
 
 @media (max-width: 640px) {
   body {
-    padding: 8px;
+    padding: 10px;
   }
 
   .site-header {
@@ -1365,11 +1340,11 @@ td code {
   }
 
   .header-nav {
-    display: none;
+    font-size: 12px;
   }
 
   .nav-mobile {
-    display: block;
+    display: none;
   }
 
   .sheet {
