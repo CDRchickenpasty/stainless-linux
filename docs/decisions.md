@@ -124,29 +124,45 @@ payload raw 1,099,196,xxx bytes — see report):
   (reverse-dependency diagnostics recorded in `out/reports/phase1-rdepends.txt`).
 
 ## D-010 · Compression choice is PROVISIONAL (zstd-15 over xz-bcj)
-- Chosen: SquashFS zstd-15, 403,513,344 B, build 71.14 s, cold 150-file sample 0.039 s
-  (f4a9216 measurement; aggregate sample latency, method footnote in progress.md).
-- Alternative: SquashFS xz-bcj, 369,659,904 B (33,853,440 B / 8.4 % smaller), build 255.38 s,
-  cold 150-file sample 0.194 s.
+- Chosen: SquashFS zstd-15, 403,513,344 B. First measurement (f4a9216): build 71.1 s
+  (71.14 s), aggregate cold 150-file sample 0.039 s. Re-measured on 85f0847 (run 51691832682,
+  corrected method): build 93.38 s, sample 3,373,900 B, aggregate cold 150-file sample
+  0.0698 s (48.35 MB/s).
+- Alternative: SquashFS xz-bcj, 369,659,904 B (33,853,440 B / 8.4 % smaller). First measurement
+  build 255.4 s (255.38 s), cold sample 0.194 s; re-measured on 85f0847: build 306.90 s, sample
+  3,373,900 B, cold 150-file sample 0.2729 s (12.36 MB/s).
 - Priority-order reasoning: RAM (#1) is equal for both; storage (#6) is satisfied by both
   configurations inside the 512 MB budget (403.5 MB vs 369.7 MB); therefore boot/read latency
-  (#12) and build time decide in favour of zstd-15. This is a **PROVISIONAL** trade-off until
-  per-codec guest boot times are measured under the §8 protocol (test ID **T-P1-10**, UNTESTED).
+  (#12) and build time decide in favour of zstd-15. This remains a **PROVISIONAL** trade-off
+  until per-codec guest boot times are measured under the §8 protocol (test ID **T-P1-10**,
+  UNTESTED).
 - The spec asks to seek further reductions even when under budget: the next candidate to test is
   xz-bcj — switch to it if guest boot times are equivalent within noise, gaining 33.85 MB — and
-  erofs-zstd once a newer erofs-utils supports it. Re-measure the cold-read column with the
-  corrected method (Fix 4, T-P1-01) before any switch.
+  erofs-zstd once a newer erofs-utils supports it. Cold-read numbers use the corrected method
+  (Fix 4, T-P1-01) and are aggregate 150-file sample latency, not image-wide throughput.
 
-## D-011 · systemd/udev under runit — recorded gap (not closed)
+## D-011 · systemd/udev under runit — recorded gap (NOT closed)
 Decision 07 makes runit PID 1, yet the Debian package closure installs systemd (9,944 kB) and
-udev (10,236 kB). Installed packages with systemd dependencies / unit files and their disposition:
-- **pipewire, wireplumber** — ship systemd user units (install log: `pipewire.service.wants/wireplumber.service`); compatible runit/session definition supplied: `boot/phase1/services/session/run` + `boot/phase1/session.sh` start both under the stainless session; verified T-P1-04 audio test.
-- **dbus / dbus-user-session** — systemd socket/unit files shipped; compatible session handling supplied: `dbus-daemon --session` started in `boot/phase1/session.sh`; used by PipeWire/WirePlumber and Firefox.
+udev (10,236 kB). Packages recorded on 85f0847 by `out/reports/phase1-systemd-deps.txt`
+(shipping systemd unit files or reverse-depending on systemd/udev/systemd-sysv/libpam-systemd/
+dbus-user-session) and their disposition:
+- **pipewire, wireplumber** — ship systemd user units (install log symlink observed); **compatible runit/session definition supplied**: `boot/phase1/services/session/run` + `boot/phase1/session.sh` start both under the stainless session; verified T-P1-04 audio test.
+- **dbus, dbus-system-bus-common, dbus-user-session, dbus-bin, dbus-daemon** — systemd socket/unit files shipped; **compatible session handling supplied**: `dbus-daemon --session` started in `boot/phase1/session.sh`; system bus units unused so far (flagged partial for future system services).
 - **xserver-xorg-core** — reverse-depends on systemd/udev libraries; run directly by `boot/phase1/services/xorg/run`; no logind/udev hotplug integration; flagged **partial/unsupported** for real input-device hotplug (dummy driver verified T-P1-04/05).
 - **udev** — installed via xserver-xorg-core and initramfs-tools-core; `udevd` is NOT started under runit and no compatible runit definition is supplied: flagged **unsupported** (udev rules/hotplug inactive; virtio_net loaded by explicit modprobe).
-- **systemd, systemd-sysv, libpam-systemd** — installed as transitive dependencies; systemd is not PID 1: `systemctl`/unit management flagged **unsupported** (runit definitions supplied for Stainless's own services instead).
+- **systemd, systemd-sysv, libpam-systemd, libsystemd-shared, libsystemd0, libudev1** — installed as transitive dependency closure; systemd is not PID 1: `systemctl`/unit management flagged **unsupported** (runit definitions supplied for Stainless's own services instead).
+- **apt** (apt-daily timers/services), **dpkg** (dpkg-db-backup timer/service), **man-db** (man-db timer/service), **util-linux** (fstrim timer etc.) — ship systemd timers/services; no runit timer equivalent supplied: flagged **unsupported** (not scheduled; manual updates by default per decision 30).
+- **dconf-service** — D-Bus/systemd user-activated service; not started; flagged **unsupported/not needed yet**.
+- **libpam-modules-bin** — ships a systemd unit file; sessions are started by chpst, not PAM/systemd; flagged **unsupported** (login-session PAM units unused).
 - **initramfs-tools-core** — depends on udev only for initramfs build hooks; no runtime service required (postinst ran in chroot).
-Test ID **T-P1-11**: rootfs build installs a tiny package `stainless-systemd-probe` whose postinst calls `systemctl daemon-reload/enable/start`, `deb-systemd-helper enable`, and `deb-systemd-invoke start`; `dpkg -i` output is recorded to `out/reports/phase1-systemd-postinst-chroot.log`, the postinst is re-executed in the guest under runit by selftest with `STAINLESS_SYSTEMD_PROBE` markers, and `out/reports/phase1-systemd-deps.txt` records installed packages shipping unit files plus reverse dependencies. Status: UNTESTED until CI runs on the fix commit; the gap is not closed by this test.
+- Also installed for the probe: **stainless-systemd-probe** (test package, T-P1-11).
+Test ID **T-P1-11**: rootfs build installs `stainless-systemd-probe` whose postinst calls
+`systemctl daemon-reload/enable/start`, `deb-systemd-helper enable`, and `deb-systemd-invoke
+start`; `dpkg -i` output is recorded to `out/reports/phase1-systemd-postinst-chroot.log`
+(chroot, no systemd PID 1), and the postinst is re-executed in the guest under runit by selftest
+with `STAINLESS_SYSTEMD_PROBE` markers. Result on 85f0847: **PASS** (`systemd_postinst=PASS
+rc=0 recorded=1 gap_closed=0`). The test records behavior; the gap is **NOT closed** — every
+affected package still needs either a compatible runit definition or remains flagged unsupported.
 
 ## D-012 · Network benchmark scope gap (dhcpcd → udhcpc)
 Replacing the respawning dhcpcd (6 processes) with single-process BusyBox udhcpc measures only
@@ -164,8 +180,10 @@ not be read as a complete benchmark.
   transaction service; Phase 3 adds installer and recovery.
 - Decision: widen the Phase 1 GPT root partition to **412 MiB** (432,013,312 B, 843,776 sectors at
   sector 200,704). Data partition moves to sector 1,044,480; raw GPT virtual image is
-  1,072,693,248 B (1023 MiB), still under 1 GiB; measured headroom on a ~403.7 MB image is
-  ≈ 28.0 MiB (≥ 24 MiB).
+  1,072,693,248 B (1023 MiB), still under 1 GiB. On the earlier 957afb1 root image size
+  (403,734,528 B) this partition leaves **28,278,784 B = 26.97 MiB** headroom; the exact
+  `image_bytes`/`headroom_bytes` on the 85f0847 build are recorded in
+  `out/reports/tests/phase1-budget.json` and `out/reports/artifacts-phase1.json`.
 - Reserved growth budget: **Phase 2 ≤ 8 MiB; Phase 3 ≤ 16 MiB; total ≤ 24 MiB**
   (`MIN_ROOT_HEADROOM = 24 * 1024 * 1024` in `build/phase1_disk.rb`). The builder dies if the root
   image does not fit or headroom falls below the reserved budget; test ID **T-P1-09**
@@ -176,25 +194,28 @@ not be read as a complete benchmark.
   (maximum 413 MiB while keeping the raw virtual disk ≤ 1 GiB), update this record, rebuild and
   re-verify BIOS/UEFI (T-P1-04/05); growing further requires an explicit decision to raise the
   1 GiB raw-disk envelope or shrink the 512 MiB data partition.
-- Status: the 412 MiB layout and T-P1-09 require the CI run on this fix commit to be verified.
+- Status: **PASS on 85f0847** — T-P1-09 budget test PASS and BIOS/UEFI disk boots PASS on the
+  412 MiB layout (T-P1-04/05).
 
 ## D-014 · GLX/DRI disabled in Xorg — RAM over compatibility trade-off
 Disabling Xorg GLX/DRI modules and reducing VideoRam from 32→8→4 MiB cut Xorg RSS 63,868 →
-14,884 kB (−48,984 kB, −76.7 %) and readiness used memory 186,240 → 140,212 kB (−24.7 %).
-Priority-order resolution: RAM (#1) over software compatibility (#3); gaming (#5) is lower still.
-Observed effects: Firefox ESR still launches and maps its window under the disabled configuration
-(T-P1-04 `firefox` test PASS, 16–48 s TCG). Firefox WebGL/video playback under disabled GLX is
-**UNTESTED (T-P1-17)**; the optional gaming Box (Wine/Proton requiring GL/DRI) is **UNTESTED
-(T-P1-18)**. GLX client check **T-P1-16**: `glxprobe` (dlopen libGL.so.1, query
-glXQueryExtension) must run cleanly and report `libgl=loaded glx=absent`; status UNTESTED until
-CI on this commit. Revert path: remove the `Section "Module"` Disable lines and raise VideoRam in
-`boot/phase1/xorg.conf`.
+14,884 kB (−48,984 kB, −76.7 %) and readiness used memory 186,240 → 140,212 kB (−24.7 %) on
+26c52a7; the 85f0847 run measured Xorg 16,100 kB and used memory 142,736 kB (boot-to-boot
+variation; still under 150 MB). Priority-order resolution: RAM (#1) over software compatibility
+(#3); gaming (#5) is lower still. Observed effects: Firefox ESR still launches and maps its
+window under the disabled configuration (T-P1-04 `firefox` test PASS; 49 s TCG on 85f0847).
+Firefox WebGL/video playback under disabled GLX is **UNTESTED (T-P1-17)**; the optional gaming
+Box (Wine/Proton requiring GL/DRI) is **UNTESTED (T-P1-18)**. GLX client check **T-P1-16**:
+`glxprobe` (dlopen libGL.so.1, query glXQueryExtension) **PASS on 85f0847**
+(`glxprobe display=ok libgl=loaded glx=absent rc=0`). Revert path: remove the
+`Section "Module"` Disable lines and raise VideoRam in `boot/phase1/xorg.conf`.
 
 ## D-015 · PipeWire/WirePlumber idle cost is an optimisation candidate
-Measured idle RSS: pipewire 6,776 kB + wireplumber 12,948 kB = **19,724 kB (~19.3 MiB)** with no
-audio client, which conflicts with "start optional helpers only when needed". Not changed this
-session (would need an on-demand supervisor and audio-session regression tests). Proposed test
-ID **T-P1-19** (UNTESTED): start PipeWire/WirePlumber on first audio client, stop after idle
-timeout, verify audio readiness still passes and measure idle RAM under the 60 s settle protocol.
-Priority tension: RAM (#1) vs audio compatibility (#3) — keep the stack decision 50 unchanged
-until measured.
+Measured idle RSS on 85f0847: pipewire 6,828 kB + wireplumber 13,092 kB = **19,920 kB
+(~19.5 MiB)** (26c52a7: 6,776 + 12,948 = 19,724 kB, ~19.3 MiB) with no audio client, which
+conflicts with "start optional helpers only when needed". Not changed this session (would need
+an on-demand supervisor and audio-session regression tests). Proposed test ID **T-P1-19**
+(UNTESTED): start PipeWire/WirePlumber on first audio client, stop after idle timeout, verify
+audio readiness still passes and measure idle RAM under the 60 s settle protocol. Priority
+tension: RAM (#1) vs audio compatibility (#3) — keep the stack decision 50 unchanged until
+measured.
