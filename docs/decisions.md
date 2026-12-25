@@ -243,3 +243,6 @@ measured.
   (T-P2-01..03); `make recovery-test` drives QEMU failed-boot simulation via the Limine cmdline
   `stainless.simulate.fail=1` and verifies safe mode on BIOS (T-P2-04) and opt-in automatic
   rollback on UEFI (T-P2-05), reporting to `out/reports/tests/phase2-recovery.json` (T-P2-06).
+- Verified on commit `f64ca6a` (CI job `phase1-desktop` 159913645799, 37m 17s; unit, Phase 0,
+  storage and desktop jobs all PASS): 16/16 in-guest tests on the normal boots and 7/7 checks in
+  `phase2-recovery.json`.

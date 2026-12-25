@@ -1,7 +1,7 @@
 # Stainless Linux · architecture
 
-This document describes the architecture that is verified at commit `85f0847`
-(CI run 51691832682). Items that are planned but not implemented are marked
+This document describes the architecture that is verified at commit `f64ca6a`
+(CI job `phase1-desktop` 159913645799). Items that are planned but not implemented are marked
 **planned** and are not part of the verified boot path.
 
 ## Design constraints
@@ -58,7 +58,7 @@ Key implementation details:
 | 1 BIOS boot | 1 MiB | none (`ef02`) | Limine BIOS stage |
 | 2 ESP | 96 MiB FAT32 | `vfat` | `EFI/BOOT/BOOTX64.EFI`, `boot/limine/limine.conf`, `limine-bios.sys`, `boot/kernel/vmlinuz`, `boot/kernel/initramfs.cpio.gz` |
 | 3 Root | 412 MiB | SquashFS zstd-15, read-only | Debian trixie rootfs, desktop binaries, runit services, generation manifest, kernel modules |
-| 4 Data | 512 MiB | Btrfs | subvolumes `@config`, `@appdata`, `@home` |
+| 4 Data | 512 MiB | Btrfs | subvolumes `@config`, `@appdata`, `@home`, `@snapshots` |
 
 The root image measured 403,513,344 B as a storage payload; the builder asserts
 `root image < 412 MiB partition` and headroom ≥ 24 MiB (`MIN_ROOT_HEADROOM`,
@@ -104,8 +104,8 @@ previous 386 MiB partition left only 1,015,808 B slack.
 5. `make phase1-budget` — assert root image < partition, headroom ≥ 24 MiB,
    partition = 412 MiB and virtual disk ≤ 1 GiB (T-P1-09).
 6. Verification — `make phase1-smoke-bios` / `phase1-smoke-uefi` /
-   `phase1-persist` / `phase1-negative` boot the disk in QEMU and require
-   guest-emitted markers plus 12 in-guest functional tests.
+   `phase1-persist` / `phase1-negative` / `make recovery-test` boot the disk in QEMU and require
+   guest-emitted markers plus 16 in-guest functional tests.
 
 The Phase 0 ISO path remains available: `make rootfs image verify`
 (BIOS + UEFI + negative harness tests).
@@ -119,8 +119,10 @@ selftest print markers from inside the guest:
 - `STAINLESS_STORAGE` — root device/fstype/ro, Btrfs data fstype and subvolumes
 - `STAINLESS_SESSION_READY` — display, WM, shell, audio, network, generation
 - `STAINLESS_MEM` / `STAINLESS_PROC` / `STAINLESS_BOOTTIME` — measurements
-- `STAINLESS_TEST <name>=PASS|FAIL` — 12 in-guest checks
-- `STAINLESS_TESTS_DONE pass=12 fail=0`
+- `STAINLESS_TEST <name>=PASS|FAIL` — 16 in-guest checks (12 Phase 1 + 4 Phase 2 transaction/restore)
+- `STAINLESS_TESTS_DONE pass=16 fail=0`
+- `STAINLESS_BOOT_HEALTH`, `STAINLESS_SAFE_MODE`, `STAINLESS_AUTO_ROLLBACK` — Phase 2 boot-health
+  and recovery markers on `@snapshots/state/boot-health`
 
 `tests/images/qemu_disk_smoke.rb` is fail-closed: it fails on timeout, early
 QEMU exit or any missing marker. `tests/images/phase1_negative.rb` proves the
@@ -140,5 +142,7 @@ which reconcile the PASS ID list in `docs/progress.md` against
 - systemd/udev packages are installed but not PID 1; affected packages are
   listed in D-011 and remain flagged unsupported/partial except where runit
   session definitions are supplied (PipeWire/WirePlumber, dbus session).
-- RAM boot, transactions/safe mode (Phase 2), installer/recovery, Boxes,
-  signed release and the full Pelican/Narwhal feature sets are not built yet.
+- RAM boot, installer/recovery, Boxes, signed release and the full Pelican/Narwhal feature
+  sets are not built yet. Phase 2 transactions/safe mode/auto-rollback are verified at `f64ca6a`
+  (`core/transactions/stainless-txn`, `@snapshots`, `make recovery-test`); config
+  `apply/export/reimport` wiring remains pending.

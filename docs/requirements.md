@@ -69,18 +69,18 @@ not CI-verified (see progress.md rule).
 | T-P1-17 | Firefox ESR WebGL/video playback under disabled GLX/DRI | UNTESTED | — |
 | T-P1-18 | optional gaming Box compatibility under disabled GLX/DRI | UNTESTED | — |
 | T-P1-19 | PipeWire/WirePlumber on-demand start idle-RAM reduction test (19,920 kB idle on 85f0847) | UNTESTED | — |
-| T-P2-01 | transaction begin/commit takes read-only Btrfs snapshot pair of @config and @appdata before the change | UNTESTED | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_snapshot_pair`) |
-| T-P2-02 | generation manifest and journal record each committed transaction | UNTESTED | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_manifest`) |
-| T-P2-03 | manual restore reverts @config/@appdata to a snapshot and preserves a sentinel document in @home | UNTESTED | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_restore`, `recovery_sentinel`) |
-| T-P2-04 | two consecutive failed boots enter safe mode; automatic rollback stays off by default | UNTESTED | out/reports/tests/phase2-recovery.json (`safe_mode_after_two_failed_boots`) |
-| T-P2-05 | opt-in automatic_rollback restores the snapshot pair after two failed boots | UNTESTED | out/reports/tests/phase2-recovery.json (`auto_rollback_after_two_failed_boots`) |
-| T-P2-06 | recovery-test target runs QEMU BIOS safe-mode and UEFI auto-rollback scenarios | UNTESTED | out/reports/tests/phase2-recovery.json |
+| T-P2-01 | transaction begin/commit takes read-only Btrfs snapshot pair of @config and @appdata before the change | PASS on f64ca6a | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_snapshot_pair=PASS`); same on UEFI and persist boots (phase1-desktop job 159913645799) |
+| T-P2-02 | generation manifest and journal record each committed transaction | PASS on f64ca6a | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_manifest=PASS`); manifest.json + journal under /stainless/snapshots |
+| T-P2-03 | manual restore reverts @config/@appdata to a snapshot and preserves a sentinel document in @home | PASS on f64ca6a | out/logs/phase1-smoke-bios-boot1.serial.log (`recovery_restore=PASS`, `recovery_sentinel=PASS`) |
+| T-P2-04 | two consecutive failed boots enter safe mode; automatic rollback stays off by default | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (`safe_mode_after_two_failed_boots`, BIOS, 2 simulated failed boots) |
+| T-P2-05 | opt-in automatic_rollback restores the snapshot pair after two failed boots | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (`auto_rollback_after_two_failed_boots`, UEFI, 2 simulated failed boots) |
+| T-P2-06 | recovery-test target runs QEMU BIOS safe-mode and UEFI auto-rollback scenarios | PASS on f64ca6a | out/reports/tests/phase2-recovery.json (7/7 checks PASS); phase1-desktop job 159913645799 |
 
 | # | Decision (binding) | Component(s) | Acceptance criteria / test IDs | Status | Evidence |
 |---|---|---|---|---|---|
 | 01 | x86-64 only | build, kernel | amd64 image boots under QEMU BIOS+UEFI; physical PCs UNTESTED | PASS | T-P0-05/06; CI 51534186576 |
 | 02 | Independent Linux image | monorepo `build/`, `boot/`, `images/` | Phase 0 image assembled from pinned inputs, not a remaster | PASS | T-P0-03/04; artifact `artifacts-phase0.json` |
-| 03 | Snapshot each managed change; safe mode after repeated failures; manual restore first; auto-rollback opt-in | `core/transactions/` (Phase 2) | one snapshot per committed op; 2 failed boots → safe mode; rollback switch independent, off by default | UNTESTED (not implemented) | — |
+| 03 | Snapshot each managed change; safe mode after repeated failures; manual restore first; auto-rollback opt-in | `core/transactions/` (Phase 2) | one snapshot per committed op; 2 failed boots → safe mode; rollback switch independent, off by default | PASS | T-P2-01..06; out/reports/tests/phase2-recovery.json (f64ca6a) |
 | 04 | Core from Debian packages (pinned stable) + scoped Stainless overrides | `build/lock.yml`, `build/phase0.rb` | snapshot `20261214T204653Z` + Release.gpg-authenticated debootstrap; overrides repo later | PASS | T-P0-03; out/logs/phase0.log |
 | 05 | Configured LTS kernel | `kernel/`, `linux-image-amd64` (trixie) | boots Debian LTS 6.12.117+deb13-amd64 (Phase 0+1); custom `kernel/` config fragments not built | UNTESTED | — |
 | 06 | Skippable boot driver manager (auto match, manual, offline fallback) | `core/hardware/`, `apps/` (Phase 4) | — | UNTESTED | — |

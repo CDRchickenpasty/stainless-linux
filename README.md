@@ -1,16 +1,20 @@
 # Stainless Linux
 
 <p align="center">
+  <img alt="Stainless Linux logo" src="assets/logo.svg" width="72" height="72">
+</p>
+
+<p align="center">
   <img alt="Stainless Linux — independent x86-64 Linux desktop" src="https://img.shields.io/badge/Stainless%20Linux-Independent%20x86--64%20Linux%20desktop-1f6f8b?style=for-the-badge&labelColor=0e1a22">
 </p>
 
 <p align="center">
-  <img alt="Status: Phase 1 verified" src="https://img.shields.io/badge/status-Phase%201%20verified-1f6f8b?style=flat-square">
+  <img alt="Status: Phase 2 verified" src="https://img.shields.io/badge/status-Phase%202%20verified-1f6f8b?style=flat-square">
   <img alt="Platform: x86-64" src="https://img.shields.io/badge/platform-x86--64-1f6f8b?style=flat-square">
   <img alt="Kernel: Linux 6.12 LTS" src="https://img.shields.io/badge/kernel-Linux%206.12%20LTS-1f6f8b?style=flat-square">
   <img alt="Firmware: BIOS + UEFI" src="https://img.shields.io/badge/firmware-BIOS%20%2B%20UEFI-1f6f8b?style=flat-square">
   <img alt="Root: SquashFS zstd-15, read-only" src="https://img.shields.io/badge/root-SquashFS%20zstd--15%20read--only-1f6f8b?style=flat-square">
-  <img alt="Tests: 17 unit, 12 guest" src="https://img.shields.io/badge/tests-17%20unit%20%C2%B7%2012%20guest-1f6f8b?style=flat-square">
+  <img alt="Tests: 17 unit, 16 guest" src="https://img.shields.io/badge/tests-17%20unit%20%C2%B7%2016%20guest-1f6f8b?style=flat-square">
 </p>
 
 <p align="center"><b>An independently assembled x86-64 Linux desktop — pinned Debian packages, Limine BIOS/UEFI boot, runit, a read-only compressed root and Btrfs data, verified inside QEMU in CI.</b></p>
@@ -21,8 +25,8 @@ runit as PID 1, and proves every claim with guest-emitted markers and automated 
 signature feature is **Boxes** — install, put away and restore applications offline while keeping
 core recovery independent.
 
-> **Verified baseline:** commit `85f0847`, CI run 51691832682 — all four jobs green (unit 17/17,
-> Phase 0 regression, storage benchmark, Phase 1 desktop/disk). All measurements are QEMU 8.2.2
+> **Verified baseline:** commit `f64ca6a` — all CI jobs green (unit 17/17, Phase 0 regression,
+> storage benchmark, Phase 1 desktop/disk and Phase 2 recovery). All measurements are QEMU 8.2.2
 > **TCG emulator** results on GitHub ubuntu-24.04 runners; **no physical hardware has been
 > tested**. The current docs-only HEAD is tracked in [docs/progress.md](docs/progress.md).
 
@@ -36,7 +40,7 @@ core recovery independent.
 |---|---|---|
 | **0** | Boot path: pinned Limine v12.12.0 hybrid ISO, BIOS + UEFI, runit console, negative harness tests | **Verified** (CI run 51534186576, `cab095f`) |
 | **1** | Storage foundation + minimal desktop: SquashFS zstd-15 root, Btrfs data, Xorg + dwm fork, fish, PipeWire/WirePlumber, Firefox ESR, Pelican, Narwhal | **Verified** in QEMU TCG (CI run 51691832682, `85f0847`) |
-| **2** | Btrfs snapshot journal, transaction service, safe mode, rollback | Next — not started at the verified revision |
+| **2** | Phase 2 transactions: Btrfs snapshot pairs of @config/@appdata, generation manifests and journal, boot health, safe mode after two failed boots, manual restore preserving sentinel documents, opt-in automatic rollback | **Verified** in QEMU TCG (CI job `phase1-desktop` 159913645799, `f64ca6a`) |
 | **3** | Graphical installer, recovery, install modes | Planned |
 | **4** | Driver manager, hardware support, portability, RAM boot | Planned |
 | **5** | Applications, Boxes pack/verify/restore, office/docs chooser | Planned |
@@ -48,9 +52,10 @@ core recovery independent.
 | Area | Verified behaviour | Evidence |
 |---|---|---|
 | **Boot chain** | Limine 12.12.0 boots the kernel + minimal BusyBox initramfs on SeaBIOS and OVMF 4M (fresh NVRAM); initramfs loads only the needed module closure | `phase1-smoke-bios`, `phase1-smoke-uefi` |
-| **Storage** | Read-only SquashFS zstd-15 root (`ro=1` in `/proc/mounts`), Btrfs data partition with `@config`, `@appdata`, `@home`, tmpfs runtime layers | `STAINLESS_STORAGE`, T-P1-03/04/05 |
+| **Storage** | Read-only SquashFS zstd-15 root (`ro=1` in `/proc/mounts`), Btrfs data partition with `@config`, `@appdata`, `@home`, `@snapshots`, tmpfs runtime layers | `STAINLESS_STORAGE`, T-P1-03/04/05 |
+| **Transactions & recovery** | `stainless-txn` snapshots @config and @appdata before a committed change, records a generation manifest and journal, restores while preserving sentinel documents in @home; two failed boots enter safe mode (default) or roll back when the recipe opts in | T-P2-01…06, `phase2-recovery.json`, `make recovery-test` |
 | **Persistence** | Config token written to `@config` on boot 1 is verified on boot 2 on the same disk | `phase1-persist` (2 boots) |
-| **Desktop** | Xorg :0 (dummy 1024x768, 4 MiB VRAM, GLX/DRI disabled), dwm 6.8 fork (floating default, Mod+t tiling), fish, PipeWire + WirePlumber, DHCP via BusyBox udhcpc | 12/12 in-guest tests |
+| **Desktop** | Xorg :0 (dummy 1024x768, 4 MiB VRAM, GLX/DRI disabled), dwm 6.8 fork (floating default, Mod+t tiling), fish, PipeWire + WirePlumber, DHCP via BusyBox udhcpc | 16/16 in-guest tests |
 | **Apps** | Pelican terminal runs fish over PTY and accepts XTEST-typed commands; Narwhal navigates by keyboard; Firefox ESR 153 maps a window in 49 s TCG; `glxprobe` reports `libgl=loaded glx=absent` | `STAINLESS_TEST` markers |
 | **Guardrails** | Root image < 412 MiB partition with ≥ 24 MiB headroom budget; corrupted root superblock and truncated disk are rejected; ledger audit T-L-01…04 reconciles PASS IDs with requirements | T-P1-09, T-P1-07, unit 17/17 |
 | **Reproducibility** | Pinned Debian snapshot `20261214T204653Z` with `Release.gpg` verification, pinned Limine v12.12.0 sha256 + GPG, deterministic build make targets | `build/lock.yml`, `out/reports/` |
@@ -63,7 +68,7 @@ flowchart TD
     B --> C["Initramfs /init (BusyBox)<br/>module closure: crc32c → libcrc32c → squashfs/btrfs/virtio_blk"]
     C --> D["Read-only SquashFS root (zstd-15)<br/>/dev/vda3 → /newroot, ro=1"]
     D --> E["tmpfs: /tmp /run /var/log /var/tmp /var/lib/dbus<br/>service tree copied to /run/service"]
-    E --> F["Btrfs data (512 MiB)<br/>@config → /stainless/config<br/>@appdata → /stainless/appdata<br/>@home → /home"]
+    E --> F["Btrfs data (512 MiB)<br/>@config → /stainless/config<br/>@appdata → /stainless/appdata<br/>@home → /home<br/>@snapshots → /stainless/snapshots"]
     F --> G["switch_root → runsvdir /run/service"]
     G --> H["runit: xorg · net · session · readiness · selftest"]
     H --> I["stainless session: dwm + dbus + pipewire + wireplumber"]
@@ -76,7 +81,7 @@ flowchart TD
 | 1 | BIOS boot | 1 MiB | raw | Limine BIOS stage |
 | 2 | ESP | 96 MiB | FAT32 | `BOOTX64.EFI`, `limine.conf`, `limine-bios.sys`, kernel, initramfs |
 | 3 | Root | 412 MiB | SquashFS zstd-15, read-only | Debian rootfs, desktop, services, manifest, kernel modules |
-| 4 | Data | 512 MiB | Btrfs | `@config`, `@appdata`, `@home` |
+| 4 | Data | 512 MiB | Btrfs | `@config`, `@appdata`, `@home`, `@snapshots` |
 
 See [docs/architecture.md](docs/architecture.md) for the full boot sequence, module closure,
 service layout and verification flow.
@@ -149,10 +154,11 @@ make phase1-rootfs        # Debian trixie snapshot rootfs + desktop package set
 make desktop              # dwm 6.8 fork + Pelican + Narwhal + glxprobe
 make phase1-disk          # ESP + SquashFS root (412 MiB) + Btrfs data + GPT image
 make phase1-budget        # root image vs partition headroom assertion (T-P1-09)
-make phase1-smoke-bios    # QEMU SeaBIOS disk boot + 12 in-guest tests
-make phase1-smoke-uefi    # QEMU OVMF 4M disk boot + 12 in-guest tests
+make phase1-smoke-bios    # QEMU SeaBIOS disk boot + 16 in-guest tests
+make phase1-smoke-uefi    # QEMU OVMF 4M disk boot + 16 in-guest tests
 make phase1-persist       # two-boot persistence test (config token verify)
 make phase1-negative      # corrupted root superblock + truncated disk rejected
+make recovery-test        # Phase 2: failed-boot safe mode (BIOS) + auto rollback (UEFI)
 make phase1-bench         # SquashFS/EROFS codec matrix (cold 150-file sample method)
 make verify               # Phase 0 ISO path: BIOS + UEFI + negative harness tests
 ```
@@ -165,11 +171,12 @@ reports, logs and digests as artifacts.
 
 ```text
 apps/         Pelican terminal (C, X11+Xft+PTY), Narwhal explorer (C), glxprobe (C)
-assets/       brand banner artwork (SVG sources, light and dark)
+assets/       Stainless Linux logo (SVG) and brand banner artwork
 boot/         Phase 0 initramfs init, Limine config; boot/phase1/ init, services, session
 build/        Ruby builders: phase0 ISO, phase1 rootfs/bench/disk, desktop, Limine fetch,
               lock.yml (pinned Debian snapshot + Limine + dwm)
 core/config/  Stainless declarative configuration language parser (stainless_recipe.rb)
+core/transactions/  Phase 2 transaction CLI (snapshots, manifests, boot health, restore)
 desktop/dwm/  Stainless dwm fork configuration (upstream dwm 6.8 + config.h)
 docs/         requirements.md (72 binding decisions), progress.md (evidence), decisions.md,
               architecture.md
@@ -184,8 +191,9 @@ Makefile      all orchestration targets
   components, acceptance criteria, test IDs, status and evidence.
 - [docs/progress.md](docs/progress.md) — verified revision, auditable PASS list, artifact
   digests, measurements, corrections and reproduction commands.
-- [docs/decisions.md](docs/decisions.md) — decision records D-001…D-015 (storage choice,
-  systemd/udev gap, root headroom budget, GLX trade-off, network scope, audio idle cost).
+- [docs/decisions.md](docs/decisions.md) — decision records D-001…D-016 (storage choice,
+  systemd/udev gap, root headroom budget, GLX trade-off, network scope, audio idle cost,
+  Phase 2 transaction/recovery policy).
 - [docs/architecture.md](docs/architecture.md) — boot chain, disk map, service layout and
   verification flow.
 - [licenses/README.md](licenses/README.md) — licence inventory scaffold; no release is
@@ -206,14 +214,14 @@ Makefile      all orchestration targets
 - **GLX/DRI disabled** to meet the RAM target; Firefox window launch is verified, WebGL/video
   and gaming remain untested.
 - **No release yet.** Installer, recovery, Boxes, USB image, signed release and licence audit
-  are not implemented; `make kernel|usb|recovery-test|bench|release` fail explicitly.
+  are not implemented; `make kernel|usb|bench|release` fail explicitly.
 
 ## Roadmap
 
-Phase 2 is the next implementation step: Btrfs snapshot journal and transaction service,
-generation manifests, boot-attempt/health tracking, automatic safe mode after two failed boots,
-manual restore preserving a sentinel document, opt-in automatic rollback, and config
-`apply/export/reimport` wiring — budgeted at ≤ 8 MiB of the 24 MiB root-partition headroom.
+Phase 2 transactions, boot health, safe mode, manual restore and opt-in automatic rollback are
+implemented and verified (T-P2-01…06). Next are the remaining Phase 2 config
+`apply/export/reimport` wiring and the later milestones: Boxes store, graphical installer and
+recovery, hardware manager/RAM boot, desktop apps, and signed releases.
 
 ---
 

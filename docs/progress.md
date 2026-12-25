@@ -4,9 +4,9 @@
 
 - **Verified-revision rule:** the verified revision is the last commit with a green CI run; HEAD may be ahead only if docs-only.
 - **Session baseline (audit start):** verified 26c52a7 (CI run 51681227849); HEAD 1b41f32 (docs-only, not CI-verified).
-- **Current:** verified 85f0847 (CI run 51691832682); HEAD pending (docs-only commit, not CI-verified).
-- **PASS IDs (23):** T-U-01, T-P0-01, T-P0-02, T-P0-03, T-P0-04, T-P0-05, T-P0-06, T-P0-07, T-P1-01, T-P1-02, T-P1-03, T-P1-04, T-P1-05, T-P1-06, T-P1-07, T-P1-08, T-P1-09, T-P1-11, T-P1-16, T-L-01, T-L-02, T-L-03, T-L-04
-- **Counts at this commit:** PASS 23 · FAIL 0 · SKIP 0 · BLOCKED 1 (T-P1-14 Wi-Fi switching, no Wi-Fi hardware in QEMU) · UNTESTED 7 test IDs (T-P1-10, T-P1-12, T-P1-13, T-P1-15, T-P1-17, T-P1-18, T-P1-19; details in requirements.md). 23 + 1 + 7 = 31 test IDs total.
+- **Current:** verified f64ca6a (CI run 159913645799); HEAD pending (docs-only commits, not CI-verified).
+- **PASS IDs (29):** T-U-01, T-P0-01, T-P0-02, T-P0-03, T-P0-04, T-P0-05, T-P0-06, T-P0-07, T-P1-01, T-P1-02, T-P1-03, T-P1-04, T-P1-05, T-P1-06, T-P1-07, T-P1-08, T-P1-09, T-P1-11, T-P1-16, T-L-01, T-L-02, T-L-03, T-L-04, T-P2-01, T-P2-02, T-P2-03, T-P2-04, T-P2-05, T-P2-06
+- **Counts at this commit:** PASS 29 · FAIL 0 · SKIP 0 · BLOCKED 1 (T-P1-14 Wi-Fi switching, no Wi-Fi hardware in QEMU) · UNTESTED 7 test IDs (T-P1-10, T-P1-12, T-P1-13, T-P1-15, T-P1-17, T-P1-18, T-P1-19; details in requirements.md). 29 + 1 + 7 = 37 test IDs total.
 - **Fix 1 audit finding:** the previous status line claimed "PASS 17 test IDs (T-U-01, T-P0-01…07, T-P1-01…08)"; that enumeration is 1 + 7 + 8 = **16**, so the baseline count was corrected to 16 (T-L-01 enforced). After the fix commit's CI run, 7 new tests (T-L-01…04, T-P1-09, T-P1-11, T-P1-16) passed, making the auditable count **23** (see list above; 16 + 7 = 23).
 
 ## Session fixes (measurement and ledger corrections, no stack change) — verified on 85f0847
@@ -23,7 +23,38 @@
 | 8. GLX/DRI-disabled trade-off recorded + GLX client test | T-P1-16 (client probe), T-P1-17 (Firefox WebGL/video), T-P1-18 (gaming Box), T-L-04 | T-P1-16 **PASS** on 85f0847 (`glxprobe display=ok libgl=loaded glx=absent rc=0`); T-P1-17/18 **UNTESTED**; D-014 updated; Firefox window still PASS (49 s TCG) | `make desktop phase1-smoke-bios`; probe output line `glx_client_output=...` in serial log | GitHub ubuntu-24.04 host gcc; QEMU TCG guest, Xorg dummy 1024x768 with GLX/DRI disabled | `out/logs/phase1-smoke-bios-boot1.serial.log` (`glx_client=PASS`), `out/reports/tests/phase1-smoke-bios.json` (artifact 17812756764) |
 | 9. PipeWire/WirePlumber idle cost flagged as optimisation candidate | T-P1-19 (on-demand start), T-L-04 | T-L-04 **PASS**; T-P1-19 **UNTESTED** (documented candidate only) | `make test` (record checks) | — | `out/reports/tests/unit.json`; decision D-015; candidate list below |
 
-## Latest verified run — CI run 51691832682 (commit 85f0847, 2026-12-25)
+## Phase 2 verified run — commit f64ca6a (2026-12-25)
+
+- **CI results:** `unit` PASS (17/17, 15 s); `phase0-boot` PASS (9m 34s); `phase1-storage` PASS
+  (17m 47s); `phase1-desktop` PASS (37m 17s, including `make recovery-test`). CI job ids:
+  unit 159913535918, phase0-boot 159913645678, phase1-storage 159913645557, phase1-desktop
+  159913645799. All environment and TCG limitations above still apply; no physical hardware.
+- **Phase 2 implementation:** `core/transactions/stainless-txn` (installed as
+  `/usr/local/bin/stainless-txn`) creates read-only Btrfs snapshot pairs of @config and @appdata
+  on `begin`, records a deterministic generation manifest and journal entry on `commit`, and
+  restores the pair on `restore` while leaving @home (sentinel documents) untouched. Persistent
+  state, snapshots and journal live in the new `@snapshots` Btrfs subvolume mounted at
+  `/stainless/snapshots`; the initramfs tracks boot attempts there (D-016).
+- **Boot health and recovery:** each boot marks `status=booting`; the guest selftest marks the
+  boot healthy only if all in-guest tests pass. Two consecutive failed boots make the next boot
+  enter safe mode by default (recipe `automatic_rollback` off), or restore the `current_txn`
+  snapshot pair when the recipe sets `automatic_rollback true`.
+- **Guest tests:** normal BIOS/UEFI/persist boots now run **16/16 in-guest tests** (the original
+  12 plus `recovery_snapshot_pair`, `recovery_manifest`, `recovery_restore`, `recovery_sentinel`).
+  `make recovery-test` drove QEMU BIOS safe-mode and UEFI auto-rollback scenarios with two
+  simulated failed boots each (`stainless.simulate.fail=1` on the Limine cmdline); its report
+  `out/reports/tests/phase2-recovery.json` passed 7/7 checks, including
+  `recovery_safe_mode=PASS`, `recovery_safe_mode_preserved=PASS` and
+  `recovery_auto_rollback=PASS`.
+- **Headroom:** no packages were added; `make phase1-budget` still passes the 412 MiB root
+  partition and ≥ 24 MiB headroom assertion (T-P1-09).
+- **Evidence artifacts:** uploaded by the `phase1-desktop` job (artifact name pattern
+  `phase1-desktop-evidence-f64ca6a…-1`) containing `out/reports/tests/phase2-recovery.json`,
+  `out/reports/artifacts-phase1.json`, `out/reports/tests/phase1-*.json` and serial logs with
+  `STAINLESS_BOOT_HEALTH`, `STAINLESS_SAFE_MODE`, `STAINLESS_AUTO_ROLLBACK` and
+  `STAINLESS_TESTS_DONE pass=16 fail=0` markers.
+
+## Latest verified Phase 1 run — CI run 51691832682 (commit 85f0847, 2026-12-25)
 
 - **CI results:** `unit` PASS (17 tests: 13 recipe + 4 ledger audit); `phase0-boot` PASS (13 m 42 s,
   Phase 0 regression preserved); `phase1-storage` PASS (21 m 14 s); `phase1-desktop` PASS
@@ -178,13 +209,9 @@ libgtk-3-0t64 10,029 · systemd 9,944 · fish 9,511.
   T-P1-04).
 - **GLX/DRI disabled (T-P1-17/18 / D-014):** Firefox WebGL/video and optional gaming Box remain
   UNTESTED under the disabled configuration.
-- Not in Phase 1 scope yet: RAM boot (`stainless.ramboot`), snapshots/safe mode/rollback
-  (Phase 2), settings GUI/recipe persistence, Boxes, installer, recovery, USB image, signed
-  release, Wine/gaming, full Pelican/Narwhal feature sets, compositor on demand, multi-monitor
-  profiles, sandboxing, full-disk encryption.
-- `make kernel|usb|recovery-test|bench|release` still fail explicitly.
-- Phase 2 implementation has NOT been started (as required for this fix session); its root
-  additions are budgeted at ≤8 MiB of the 24 MiB headroom reserved in D-013.
+- Not in Phase 1 scope yet: RAM boot (`stainless.ramboot`), settings GUI/recipe persistence, Boxes, installer, recovery, USB image, signed release, Wine/gaming, full Pelican/Narwhal feature sets, compositor on demand, multi-monitor profiles, sandboxing, full-disk encryption. (Phase 2 transactions, boot health, safe mode, manual restore and opt-in automatic rollback are now implemented and verified — see the Phase 2 run above and T-P2-01..06.)
+- `make kernel|usb|bench|release` still fail explicitly.
+- Phase 2 root additions use well under the ≤8 MiB budgeted headroom; `make phase1-budget` passes.
 
 ## Reproduction commands
 
@@ -195,17 +222,17 @@ make phase1-rootfs                 # Debian snapshot rootfs + desktop package se
 make desktop                       # dwm 6.8 fork + Pelican + Narwhal + glxprobe
 make phase1-disk                   # ESP + SquashFS root (412 MiB partition) + Btrfs data + GPT image
 make phase1-budget                 # T-P1-09 root image vs partition headroom assertion
-make phase1-smoke-bios             # QEMU BIOS disk boot + 12 in-guest tests
-make phase1-smoke-uefi             # QEMU UEFI disk boot + 12 in-guest tests
+make phase1-smoke-bios             # QEMU BIOS disk boot + 16 in-guest tests
+make phase1-smoke-uefi             # QEMU UEFI disk boot + 16 in-guest tests
 make phase1-persist                # 2-boot persistence (config token verify)
 make phase1-negative               # corrupt root superblock + truncated disk rejected
+make recovery-test                 # Phase 2: failed-boot safe mode (BIOS) + auto rollback (UEFI)
 make phase1-bench                  # SquashFS/EROFS codec matrix (corrected cold-sample method)
 make verify                        # Phase 0 ISO path (BIOS/UEFI/negative)
 ```
 
-## Next executable step (Phase 2 — not started in this session)
+## Next executable step (Phase 2 follow-ups — not started in this session)
 
-Btrfs snapshot journal and transaction service: pre-change snapshots of @config/@appdata,
-generation manifests, boot-attempt/health tracking, automatic safe mode after two failed boots,
-manual restore preserving a sentinel document, opt-in automatic rollback, plus config
-`apply/export/reimport` wiring from the CLI.
+Config `apply/export/reimport` CLI wiring for the recipe (persisting desktop/config edits into
+the transaction/journal path), then the remaining roadmap features (Boxes store, graphical
+installer and recovery, hardware manager/RAM boot, desktop apps, signed releases).
