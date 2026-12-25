@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="1200" height="260" role="img" aria-label="Stainless Linux — independent x86-64 Linux desktop">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4f7f9"/>
+      <stop offset="1" stop-color="#e2ecf1"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f9bc0"/>
+      <stop offset="1" stop-color="#1f6f8b"/>
+    </linearGradient>
+    <linearGradient id="plate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9fb3c0" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#1f6f8b" stop-opacity="0.12"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="260" rx="20" fill="url(#bg)"/>
+  <g fill="none" stroke="#1f6f8b" stroke-opacity="0.18" stroke-width="2">
+    <circle cx="1060" cy="128" r="128"/>
+    <circle cx="1060" cy="128" r="92"/>
+    <circle cx="1060" cy="128" r="56"/>
+  </g>
+  <g transform="translate(900 48)">
+    <rect x="0" y="84" width="300" height="58" rx="14" fill="url(#plate)" stroke="#1f6f8b" stroke-opacity="0.35"/>
+    <rect x="22" y="42" width="256" height="58" rx="14" fill="url(#plate)" stroke="#1f6f8b" stroke-opacity="0.35"/>
+    <rect x="44" y="0" width="212" height="58" rx="14" fill="url(#plate)" stroke="#1f6f8b" stroke-opacity="0.45"/>
+    <rect x="64" y="18" width="172" height="22" rx="8" fill="#1f6f8b" fill-opacity="0.18"/>
+  </g>
+  <rect x="64" y="66" width="8" height="128" rx="4" fill="url(#accent)"/>
+  <text x="100" y="128" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#0e1a22">Stainless Linux</text>
+  <text x="102" y="172" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" fill="#2c3e4a">Independent x86-64 Linux desktop</text>
+  <text x="102" y="208" font-family="Consolas, Menlo, monospace" font-size="15" letter-spacing="0.6" fill="#1f6f8b">LIMINE BIOS/UEFI · RUNIT · READ-ONLY SQUASHFS · BTRFS DATA</text>
+  <text x="1136" y="226" text-anchor="end" font-family="Consolas, Menlo, monospace" font-size="24" fill="#1f6f8b">&gt;_</text>
+</svg>
